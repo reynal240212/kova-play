@@ -97,7 +97,9 @@
         fetchHomeSafe("movies", "movies", 1),
         fetchHomeSafe("series", "series", 1),
         fetchHomeSafe("kids", "kids", 1),
-        fetchHomeSafe("anime", "anime", 1)
+        fetchHomeSafe("anime", "anime", 1),
+        fetchHomeSafe("docs", "docs", 1),
+        fetchHomeSafe("novels", "novels", 1)
       ]);
       mergeBatchResults(phase1Results, true);
     } catch (e) {
@@ -165,7 +167,12 @@
       for (let w = 0; w < backgroundWaves.length; w++) {
         try {
           const waveRes = await Promise.all(backgroundWaves[w].map((fn) => fn()));
-          mergeBatchResults(waveRes, w === 0);
+          mergeBatchResults(waveRes, true);
+          if (state.currentSection === "sports" && typeof filterAndRenderBento === "function") {
+            const modalBusy = (dom.playerOverlay && !dom.playerOverlay.classList.contains("hidden")) ||
+              (dom.detailModal && !dom.detailModal.classList.contains("hidden"));
+            if (!modalBusy) filterAndRenderBento();
+          }
         } catch (e) {}
         if (w < backgroundWaves.length - 1) {
           await new Promise((r) => setTimeout(r, isLite ? 2500 : 900));
