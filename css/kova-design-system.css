@@ -207,6 +207,66 @@ html body .netflix-card .card-title {
   word-break: break-word !important;
 }
 
+/* 3c. Top 10 Row — Clean Outlined Rank Numbers (Zero Overlap with Titles) */
+html body .netflix-row-track.is-top10-track {
+  padding-left: 58px !important;
+  gap: 58px !important;
+}
+
+html body .is-top10-card .card-bottom-info {
+  padding-left: 26px !important;
+}
+
+html body .is-top10-card .top10-rank {
+  left: -42px !important;
+  bottom: 2px !important;
+  z-index: 12 !important;
+  font-size: 5rem !important;
+  line-height: 0.8 !important;
+  color: #060911 !important;
+  -webkit-text-fill-color: #060911 !important;
+  -webkit-text-stroke: 2.5px rgba(226, 232, 240, 0.85) !important;
+  text-shadow: 0 6px 20px rgba(0, 0, 0, 0.9) !important;
+  pointer-events: none !important;
+  transition: transform 0.2s ease, -webkit-text-stroke-color 0.2s ease, text-shadow 0.2s ease !important;
+}
+
+html body .is-top10-card .top10-rank.is-rank-10 {
+  left: -54px !important;
+  font-size: 4.2rem !important;
+}
+
+html body .is-top10-card:hover .top10-rank,
+html body .is-top10-card.tv-focused .top10-rank {
+  color: #060911 !important;
+  -webkit-text-fill-color: #060911 !important;
+  -webkit-text-stroke: 2.5px var(--kova-cyan) !important;
+  text-shadow: 0 6px 22px rgba(0, 0, 0, 0.95), 0 0 18px rgba(56, 214, 255, 0.55) !important;
+  transform: scale(1.06) !important;
+}
+
+@media (max-width: 640px) {
+  html body .netflix-row-track.is-top10-track {
+    padding-left: 42px !important;
+    gap: 42px !important;
+  }
+
+  html body .is-top10-card .card-bottom-info {
+    padding-left: 20px !important;
+  }
+
+  html body .is-top10-card .top10-rank {
+    left: -30px !important;
+    font-size: 3.7rem !important;
+    -webkit-text-stroke: 2px rgba(226, 232, 240, 0.85) !important;
+  }
+
+  html body .is-top10-card .top10-rank.is-rank-10 {
+    left: -40px !important;
+    font-size: 3.1rem !important;
+  }
+}
+
 /* 4. Live TV Panel — Modern KOVA EPG Polish */
 .live-preview-stage {
   border: 1px solid var(--kova-border);
