@@ -699,6 +699,7 @@
     const cleanDesc = String(m.description || "")
       .replace(/<br\s*\/?>/gi, " ")
       .replace(/<[^>]+>/g, "")
+      .replace(/\(Source:[^)]+\)/gi, "")
       .replace(/\s+/g, " ")
       .trim();
     const studioNames = (m.studios && Array.isArray(m.studios.nodes))
@@ -740,6 +741,28 @@
       studio: studios.join(", "),
       synopsis: String(m.synopsis || "").replace(/\[Written by MAL Rewrite\]/gi, "").trim()
     };
+  }
+
+  async function translateTextEnToEs(enText) {
+    const clean = String(enText || "").trim();
+    if (!clean) return "";
+    // Truncate cleanly at sentence boundary under 480 chars for fast free translation
+    let snippet = clean;
+    if (snippet.length > 480) {
+      const cut = snippet.slice(0, 480);
+      const lastDot = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+      snippet = (lastDot > 180 ? cut.slice(0, lastDot + 1) : cut.trim() + "...");
+    }
+    try {
+      const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(snippet)}&langpair=en|es`);
+      if (!res.ok) return "";
+      const data = await res.json();
+      const translated = data && data.responseData && String(data.responseData.translatedText || "").trim();
+      if (translated && !/MYMEMORY WARNING|INVALID/i.test(translated)) {
+        return translated;
+      }
+    } catch (_) {}
+    return "";
   }
 
   async function enrichAnimeMetadataFromPublicApis(item) {
@@ -791,9 +814,9 @@
       const isGenericSyn = !item.synopsis ||
         item.synopsis.length < 35 ||
         /disponible en reproducci[oó]n hd|contenido oficial del cat[aá]logo|sin descripci[oó]n/i.test(item.synopsis);
-      if (isGenericSyn && meta.synopsis && dom.detailSynopsis) {
-        item.synopsis = meta.synopsis;
-        dom.detailSynopsis.textContent = meta.synopsis;
+      if (isGenericSyn && meta.synopsisEs && dom.detailSynopsis) {
+        item.synopsis = meta.synopsisEs;
+        dom.detailSynopsis.textContent = meta.synopsisEs;
       }
     };
 
@@ -802,7 +825,7 @@
       return;
     }
     try {
-      const stored = sessionStorage.getItem(`kova_anime_meta_v1::${cacheKey}`);
+      const stored = sessionStorage.getItem(`kova_anime_meta_v2::${cacheKey}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         ANIME_META_MEM_CACHE.set(cacheKey, parsed);
@@ -817,8 +840,12 @@
         meta = await fetchAnimeMetaJikan(cleanTitle).catch(() => null);
       }
       if (meta) {
+        if (meta.synopsis) {
+          const esSyn = await translateTextEnToEs(meta.synopsis);
+          meta.synopsisEs = esSyn || "";
+        }
         ANIME_META_MEM_CACHE.set(cacheKey, meta);
-        try { sessionStorage.setItem(`kova_anime_meta_v1::${cacheKey}`, JSON.stringify(meta)); } catch (_) {}
+        try { sessionStorage.setItem(`kova_anime_meta_v2::${cacheKey}`, JSON.stringify(meta)); } catch (_) {}
         applyMeta(meta);
       }
     } catch (_) {}
