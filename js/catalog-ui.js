@@ -613,7 +613,7 @@
             const item = heroCarouselItems[heroCarouselIdx];
             if (!item) return;
             const isPortraitPhone = window.innerHeight > window.innerWidth && window.innerWidth <= 720;
-            const bgUrl = (isPortraitPhone ? (item.poster || item.backdrop) : (item.backdrop || item.poster)) || CINEMA_BACKDROPS[0];
+            const bgUrl = (item.backdrop || item.poster) || CINEMA_BACKDROPS[0];
             heroEl.classList.add("is-hero-switching");
             heroEl.style.backgroundImage = `url("${String(bgUrl).replace(/"/g, '\\"')}")`;
             const ambientPalettes = [

@@ -53,8 +53,8 @@
           if (!raw || !raw.id) return;
           const existing = byPortalId.get(raw.id);
           if (existing) {
-            const freshPoster = fixImageCdnUrl(raw.poster || raw.landscape || "");
-            const freshBackdrop = fixImageCdnUrl(raw.landscape || raw.backdrop || raw.poster || "");
+            const freshPoster = fixImageCdnUrl(raw.poster || raw.backdrop || raw.landscape || "");
+            const freshBackdrop = fixImageCdnUrl(raw.backdrop || raw.landscape || raw.poster || "");
             if (freshPoster && !existing.poster) existing.poster = freshPoster;
             if (freshBackdrop) existing.backdrop = freshBackdrop;
             return;
