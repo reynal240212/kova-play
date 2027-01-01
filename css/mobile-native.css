@@ -316,7 +316,7 @@
   }
 }
 
-@media (max-width: 640px), (max-width: 900px) and (orientation: landscape) {
+@media (max-width: 640px), (max-width: 1180px) and (orientation: landscape) and (max-height: 600px), (max-width: 1180px) and (pointer: coarse) {
   :root {
     --mobile-app-header: 56px;
     --mobile-app-dock: calc(62px + env(safe-area-inset-bottom, 0px));
@@ -576,7 +576,7 @@
     display: none !important;
   }
 
-  .xuper-content > :not(#home-hero):not(.home-hero):not(.netflix-row):not(.section-meta-bar) {
+  .xuper-content > :not(#home-hero):not(.home-hero):not(.netflix-row):not(.section-meta-bar):not(#mobile-home-categories):not(#live-tv-panel) {
     margin-right: var(--mobile-app-gutter) !important;
     margin-left: var(--mobile-app-gutter) !important;
   }
@@ -1375,7 +1375,7 @@
   }
 }
 
-@media (max-width: 900px) and (orientation: landscape) {
+@media (max-width: 1180px) and (orientation: landscape) and (max-height: 600px) {
   :root {
     --mobile-app-header: 48px;
     --mobile-app-dock: calc(52px + env(safe-area-inset-bottom, 0px));
@@ -1991,7 +1991,9 @@
     min-height: 44px !important;
     margin: 8px 0 6px !important;
     padding-bottom: 4px !important;
-    overflow: visible !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    box-sizing: border-box !important;
   }
 
   body #netflix-rows {
@@ -2047,4 +2049,2041 @@ body #home-hero::after {
 body #home-hero .home-hero-title,
 body #home-hero .home-hero-synopsis {
   text-shadow: none !important;
+}
+
+/* ============================================================================
+   MOBILE POLISH PACK (v12): Search, Detail Modal, Live TV, Dots & Touch Targets
+   ============================================================================ */
+@media (max-width: 640px), (max-width: 1180px) and (orientation: landscape) and (max-height: 600px), (max-width: 1180px) and (pointer: coarse) {
+  /* 1. Keep topbar strictly single-row and prevent desktop/legacy search rules from wrapping */
+  .xuper-topbar {
+    flex-wrap: nowrap !important;
+    box-sizing: border-box !important;
+  }
+
+  .desktop-search-toggle,
+  .desktop-more-wrap {
+    display: none !important;
+  }
+
+  /* Clean mobile topbar: hide collapsed search-box-wrap until Buscar opens it cleanly */
+  body:not(.mobile-search-open) .xuper-topbar .search-box-wrap {
+    display: none !important;
+  }
+
+  .xuper-topbar .topbar-left.topbar-brand-group {
+    display: none !important;
+  }
+
+  body:not(.mobile-search-open) .xuper-topbar .mobile-section-heading {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    gap: 10px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    color: #f6f7fb !important;
+    background: transparent !important;
+    text-align: left !important;
+  }
+
+  .mobile-section-logo {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    max-height: 34px !important;
+    border: 1px solid rgba(99, 217, 255, .35) !important;
+    border-radius: 10px !important;
+    object-fit: cover !important;
+  }
+
+  .mobile-section-title {
+    display: block !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    color: #f7f8fc !important;
+    font-size: 1.12rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -.03em !important;
+    line-height: 1.1 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  .xuper-topbar .search-box-wrap,
+  .xuper-topbar .topbar-search {
+    order: 0 !important;
+  }
+
+  /* 2. Mobile Search: full-width input inside topbar, zero overlap, single clear button */
+  body.mobile-search-open #mobile-home-categories,
+  body[data-section="featured"].mobile-search-open #mobile-home-categories {
+    display: none !important;
+  }
+
+  .mobile-search-open .xuper-topbar {
+    gap: 8px !important;
+    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px)) !important;
+  }
+
+  .mobile-search-open .xuper-topbar .mobile-search-back {
+    display: inline-flex !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+
+  .mobile-search-open .xuper-topbar .topbar-right {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    align-items: center !important;
+    justify-content: stretch !important;
+  }
+
+  .mobile-search-open .xuper-topbar .topbar-right .pill-btn[data-action="go-favorites"],
+  .mobile-search-open .xuper-topbar .topbar-right .profile-switcher-btn,
+  .mobile-search-open .xuper-topbar .topbar-right .app-update-btn {
+    display: none !important;
+  }
+
+  .mobile-search-open .xuper-topbar .search-box-wrap,
+  .mobile-search-open .xuper-topbar .search-box-wrap:focus-within,
+  .mobile-search-open .xuper-topbar .search-box-wrap.search-open {
+    position: relative !important;
+    inset: auto !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 42px !important;
+    margin: 0 !important;
+    border: 1px solid rgba(100, 220, 255, .36) !important;
+    border-radius: 13px !important;
+    background: #141a26 !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+  }
+
+  .mobile-search-open .xuper-topbar .topbar-search,
+  .mobile-search-open .xuper-topbar .search-box-wrap:focus-within .topbar-search,
+  .mobile-search-open .xuper-topbar .search-box-wrap.search-open .topbar-search {
+    position: static !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    padding: 0 38px 0 36px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: #f5f7fb !important;
+    caret-color: #64dcff !important;
+    font-size: .9rem !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  .mobile-search-open .xuper-topbar .topbar-search::placeholder {
+    color: rgba(203, 213, 225, .62) !important;
+  }
+
+  .mobile-search-open .xuper-topbar .search-icon-inside {
+    display: block !important;
+    left: 12px !important;
+    width: 16px !important;
+    height: 16px !important;
+    color: #9bb0cf !important;
+    fill: currentColor !important;
+  }
+
+  #search-input::-webkit-search-cancel-button,
+  #live-channel-filter::-webkit-search-cancel-button {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    display: none !important;
+  }
+
+  .mobile-search-open .xuper-topbar #btn-clear-search {
+    position: absolute !important;
+    right: 6px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+    background: rgba(255, 255, 255, .1) !important;
+    color: #e2e8f0 !important;
+    font-size: .8rem !important;
+  }
+
+  .mobile-search-open .xuper-topbar #btn-clear-search.hidden {
+    display: none !important;
+  }
+
+  /* 3. Mobile Search Result Cards: restore .card-overlay so titles & metadata render cleanly */
+  .mobile-search-has-query .netflix-row-track {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    padding: 0 var(--mobile-app-gutter) 14px !important;
+  }
+
+  .mobile-search-has-query .netflix-card {
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    border: 1px solid rgba(255, 255, 255, .1) !important;
+  }
+
+  .mobile-search-has-query .netflix-card .card-overlay {
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 2 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    pointer-events: none !important;
+  }
+
+  .mobile-search-has-query .netflix-card .card-bottom-info {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+
+  .mobile-search-has-query .netflix-card .card-title {
+    color: #f8fafc !important;
+    white-space: normal !important;
+  }
+
+  .mobile-search-has-query .netflix-card .card-subtitle {
+    color: rgba(203, 213, 225, .78) !important;
+  }
+
+  /* 4. Header touch targets (42x42) */
+  body .xuper-topbar .topbar-right .pill-btn[data-action="go-favorites"],
+  .xuper-topbar .topbar-right .profile-switcher-btn {
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+
+  /* 5. Hero carousel dots: prevent 44px vertical stretching */
+  body #home-hero .hero-dot,
+  body #home-hero .hero-dot.is-active,
+  body #home-hero .hero-dot[aria-selected="true"] {
+    height: 7px !important;
+    min-height: 7px !important;
+    max-height: 7px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    align-self: center !important;
+  }
+
+  /* 6. Live TV Panel: eliminate horizontal offset & right-edge clipping, improve touch targets */
+  body[data-section="tv"] #live-tv-panel.live-tv-panel:not(.hidden) {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 10px var(--mobile-app-gutter) calc(var(--mobile-app-dock) + 22px) !important;
+    overflow-x: hidden !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel .live-tv-left,
+  body[data-section="tv"] #live-tv-panel .live-tv-right,
+  body[data-section="tv"] #live-tv-panel .live-preview-stage,
+  body[data-section="tv"] #live-tv-panel .live-dock-bar,
+  body[data-section="tv"] #live-tv-panel .live-cats-box {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel .live-dock-bar {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+    padding: 10px !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel .live-now-playing {
+    flex: 1 1 100% !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel .live-dock-actions {
+    width: 100% !important;
+    display: grid !important;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel .live-dock-actions .page-nav-btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 42px !important;
+    min-height: 42px !important;
+    border-radius: 11px !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel .live-list-header {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: 11px !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel .live-channel-search {
+    width: 100% !important;
+    max-width: none !important;
+    height: 40px !important;
+    font-size: .85rem !important;
+  }
+
+  /* 7. Detail Modal: crisp hero, sticky/fixed close button, no clipping on episode rows */
+  #detail-modal.modal-overlay {
+    padding: max(10px, env(safe-area-inset-top, 0px)) 10px max(10px, env(safe-area-inset-bottom, 0px)) !important;
+    align-items: center !important;
+  }
+
+  .detail-box.detail-nf-box {
+    position: relative !important;
+    width: 100% !important;
+    max-width: 520px !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transform: none !important;
+    animation: none !important;
+    filter: none !important;
+    contain: none !important;
+    padding-bottom: 18px !important;
+  }
+
+  .detail-nf-hero {
+    position: relative !important;
+    height: clamp(270px, 40svh, 340px) !important;
+    min-height: 270px !important;
+    max-height: 340px !important;
+    overflow: hidden !important;
+    isolation: isolate !important;
+    transform: none !important;
+    filter: none !important;
+    contain: none !important;
+  }
+
+  .detail-nf-video,
+  .detail-nf-yt-frame {
+    z-index: 1 !important;
+    transform: none !important;
+  }
+
+  .detail-nf-scrim {
+    z-index: 2 !important;
+    pointer-events: none !important;
+  }
+
+  .detail-nf-hero-content {
+    left: 16px !important;
+    right: 16px !important;
+    bottom: 16px !important;
+    z-index: 4 !important;
+    text-align: left !important;
+  }
+
+  .detail-nf-actions {
+    justify-content: flex-start !important;
+  }
+
+  #btn-detail-play {
+    min-height: 44px !important;
+    padding: 0 20px !important;
+    border-radius: 11px !important;
+  }
+
+  #btn-detail-fav {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  .detail-nf-close {
+    position: fixed !important;
+    top: calc(max(12px, env(safe-area-inset-top, 0px)) + 10px) !important;
+    right: 20px !important;
+    z-index: 30 !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    background: rgba(8, 12, 20, .86) !important;
+    border: 1px solid rgba(255, 255, 255, .24) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .45) !important;
+  }
+
+  .detail-nf-mute {
+    z-index: 6 !important;
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  .ep-nf-row {
+    height: auto !important;
+    min-height: 58px !important;
+    padding: 10px 12px !important;
+    gap: 10px !important;
+  }
+
+  .ep-nf-meta {
+    gap: 3px !important;
+    line-height: 1.3 !important;
+  }
+
+  /* 8. Más Bottom Sheet: 44px close button + fix stroke-based SVG icons (Listas M3U) */
+  .mobile-more-close {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  .mobile-more-icon svg.nav-stroke-icon {
+    fill: none !important;
+    stroke: currentColor !important;
+    stroke-width: 2 !important;
+    stroke-linecap: round !important;
+    stroke-linejoin: round !important;
+  }
+
+  /* 9. Fullscreen Video Player: Cinema Mobile Design (Portrait + Landscape) */
+  .player-overlay .osd-help {
+    display: none !important;
+  }
+
+  .player-overlay .player-osd {
+    background: linear-gradient(
+      180deg,
+      rgba(5, 8, 15, .86) 0%,
+      rgba(5, 8, 15, .28) 18%,
+      rgba(5, 8, 15, 0) 42%,
+      rgba(5, 8, 15, 0) 62%,
+      rgba(5, 8, 15, .42) 80%,
+      rgba(5, 8, 15, .94) 100%
+    ) !important;
+    transition: opacity .22s ease !important;
+  }
+
+  .player-overlay #btn-close-player {
+    position: absolute !important;
+    top: max(12px, env(safe-area-inset-top, 0px)) !important;
+    left: max(12px, env(safe-area-inset-left, 0px)) !important;
+    z-index: 135 !important;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    border-radius: 50% !important;
+    border: 1px solid rgba(255, 255, 255, .16) !important;
+    background: rgba(12, 16, 26, .68) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    color: #fff !important;
+  }
+
+  .player-overlay .osd-top {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 10px !important;
+    min-height: 62px !important;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 14px calc(max(12px, env(safe-area-inset-left, 0px)) + 54px) !important;
+    background: transparent !important;
+  }
+
+  .player-overlay .mobile-player-title {
+    display: block !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    color: #f8fafc !important;
+    font-size: .92rem !important;
+    font-weight: 750 !important;
+    letter-spacing: -.015em !important;
+    line-height: 1.25 !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, .6) !important;
+  }
+
+  .player-overlay .osd-top-right {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+
+  .player-overlay .mobile-osd-pill-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-width: 40px !important;
+    height: 36px !important;
+    padding: 0 10px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(255, 255, 255, .18) !important;
+    background: rgba(12, 16, 26, .68) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #f1f5f9 !important;
+    font-size: .74rem !important;
+    font-weight: 800 !important;
+    letter-spacing: .01em !important;
+    touch-action: manipulation !important;
+  }
+
+  .player-overlay .mobile-osd-pill-btn.is-boosted {
+    border-color: rgba(100, 220, 255, .6) !important;
+    background: rgba(30, 96, 200, .48) !important;
+    color: #7de3ff !important;
+  }
+
+  .player-overlay.is-live-mode .mobile-osd-pill-btn {
+    display: none !important;
+  }
+
+  .player-overlay .mobile-osd-icon-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    border: 1px solid rgba(255, 255, 255, .18) !important;
+    background: rgba(12, 16, 26, .68) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #f1f5f9 !important;
+    touch-action: manipulation !important;
+  }
+
+  .player-overlay .mobile-osd-icon-btn .ui-svg {
+    width: 17px !important;
+    height: 17px !important;
+    fill: currentColor !important;
+  }
+
+  .player-overlay .osd-status-pill {
+    padding: 5px 10px !important;
+    font-size: .64rem !important;
+    font-weight: 800 !important;
+    letter-spacing: .04em !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(100, 220, 255, .3) !important;
+    background: rgba(12, 18, 30, .72) !important;
+    color: #7de3ff !important;
+  }
+
+  .player-overlay.is-live-mode .osd-status-pill {
+    border-color: rgba(248, 113, 113, .45) !important;
+    background: rgba(185, 28, 28, .75) !important;
+    color: #fff !important;
+  }
+
+  /* Center Cinema Controls (-10s | Play/Pause | +10s) */
+  .player-overlay .mobile-player-center {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 28px !important;
+    margin: auto 0 !important;
+    pointer-events: none !important;
+  }
+
+  .player-overlay .mobile-center-btn {
+    pointer-events: auto !important;
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 50% !important;
+    cursor: pointer !important;
+    touch-action: manipulation !important;
+    -webkit-tap-highlight-color: transparent !important;
+    transition: transform .12s ease, background .15s ease !important;
+  }
+
+  .player-overlay .mobile-center-btn:active {
+    transform: scale(.9) !important;
+  }
+
+  .player-overlay .mobile-center-play {
+    width: 68px !important;
+    height: 68px !important;
+    border: 1.5px solid rgba(255, 255, 255, .32) !important;
+    background: rgba(255, 255, 255, .94) !important;
+    color: #090d16 !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .55), 0 0 0 6px rgba(255, 255, 255, .12) !important;
+  }
+
+  .player-overlay .mobile-center-play .ui-svg {
+    width: 34px !important;
+    height: 34px !important;
+    fill: currentColor !important;
+  }
+
+  .player-overlay .mobile-center-seek {
+    width: 52px !important;
+    height: 52px !important;
+    border: 1px solid rgba(255, 255, 255, .2) !important;
+    background: rgba(12, 16, 26, .66) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #fff !important;
+  }
+
+  .player-overlay .mobile-center-seek .ui-svg {
+    width: 24px !important;
+    height: 24px !important;
+    fill: currentColor !important;
+  }
+
+  .player-overlay .mobile-center-seek span {
+    position: absolute !important;
+    bottom: 6px !important;
+    font-size: .62rem !important;
+    font-weight: 850 !important;
+    letter-spacing: -.02em !important;
+    color: #7de3ff !important;
+  }
+
+  .player-overlay.is-live-mode .mobile-center-seek {
+    display: none !important;
+  }
+
+  /* Hide center play/seek buttons while loading spinner is active so they never overlap */
+  .player-overlay.is-loading .mobile-player-center {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* CSS 90-degree landscape fallback when phone auto-rotate or orientation.lock is blocked */
+  .player-overlay.is-css-rotated {
+    position: fixed !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: 100dvh !important;
+    height: 100vw !important;
+    transform: translate(-50%, -50%) rotate(90deg) !important;
+    transform-origin: center center !important;
+  }
+
+  /* Double-tap seek feedback toast */
+  .player-overlay .mobile-seek-toast {
+    position: absolute !important;
+    top: 50% !important;
+    z-index: 140 !important;
+    padding: 10px 18px !important;
+    border-radius: 999px !important;
+    background: rgba(10, 14, 24, .82) !important;
+    border: 1px solid rgba(100, 220, 255, .4) !important;
+    color: #fff !important;
+    font-size: .92rem !important;
+    font-weight: 800 !important;
+    pointer-events: none !important;
+    opacity: 0 !important;
+    transform: translateY(-50%) scale(.86) !important;
+    transition: opacity .18s ease, transform .18s ease !important;
+  }
+
+  .player-overlay .mobile-seek-toast.is-left {
+    left: 10% !important;
+  }
+
+  .player-overlay .mobile-seek-toast.is-right {
+    right: 10% !important;
+  }
+
+  .player-overlay .mobile-seek-toast.is-visible {
+    opacity: 1 !important;
+    transform: translateY(-50%) scale(1) !important;
+  }
+
+  /* Screen Lock Mode */
+  .player-overlay.is-screen-locked .player-osd {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  .player-overlay .mobile-unlock-pill {
+    position: absolute !important;
+    bottom: max(28px, env(safe-area-inset-bottom, 0px)) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 150 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    height: 44px !important;
+    padding: 0 18px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(100, 220, 255, .45) !important;
+    background: rgba(10, 15, 25, .88) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+    color: #fff !important;
+    font-size: .84rem !important;
+    font-weight: 750 !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .5) !important;
+  }
+
+  .player-overlay .mobile-unlock-pill.hidden {
+    display: none !important;
+  }
+
+  .player-overlay .mobile-unlock-pill .ui-svg {
+    width: 18px !important;
+    height: 18px !important;
+    fill: #7de3ff !important;
+  }
+
+  /* Bottom Cinema Bar: sleek progress + single 44px utility row */
+  .player-overlay .osd-bottom {
+    padding: 16px max(14px, env(safe-area-inset-right, 0px)) max(14px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)) !important;
+    gap: 10px !important;
+    background: transparent !important;
+  }
+
+  .player-overlay .osd-progress-row {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    min-height: 30px !important;
+  }
+
+  .player-overlay .osd-time {
+    min-width: 44px !important;
+    font-size: .74rem !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums !important;
+    color: rgba(241, 245, 249, .9) !important;
+  }
+
+  .player-overlay .osd-progress-track {
+    height: 5px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, .24) !important;
+    overflow: visible !important;
+  }
+
+  .player-overlay .osd-progress-fill {
+    border-radius: 999px !important;
+    background: linear-gradient(90deg, #3b82f6 0%, #64dcff 100%) !important;
+    box-shadow: 0 0 10px rgba(100, 220, 255, .5) !important;
+  }
+
+  /* Hide duplicate title and center-stage buttons from bottom bar on mobile */
+  .player-overlay .osd-controls .osd-title,
+  .player-overlay .osd-controls #btn-play-pause,
+  .player-overlay .osd-controls #btn-seek-back,
+  .player-overlay .osd-controls #btn-seek-forward,
+  .player-overlay .osd-controls #btn-seek-back-60,
+  .player-overlay .osd-controls #btn-seek-forward-60 {
+    display: none !important;
+  }
+
+  .player-overlay .osd-controls {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    width: 100% !important;
+    padding: 4px 6px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, .1) !important;
+    background: rgba(12, 16, 26, .66) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
+  }
+
+  .player-overlay .osd-group-left,
+  .player-overlay .osd-group-right {
+    display: contents !important;
+  }
+
+  .player-overlay .osd-controls .player-icon-btn {
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 44px !important;
+    max-width: 56px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    border-radius: 12px !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    color: rgba(241, 245, 249, .9) !important;
+  }
+
+  .player-overlay .osd-controls .player-icon-btn:active {
+    background: rgba(255, 255, 255, .14) !important;
+    color: #fff !important;
+  }
+
+  .player-overlay .osd-controls .player-icon-btn .ui-svg {
+    width: 21px !important;
+    height: 21px !important;
+  }
+}
+
+/* Keep mobile-only cinema player widgets hidden on Desktop & Smart TV */
+@media (min-width: 1181px), (min-width: 641px) and (min-height: 601px) and (pointer: fine) {
+  .mobile-player-title,
+  .mobile-player-center,
+  .mobile-osd-pill-btn,
+  .mobile-osd-icon-btn,
+  .mobile-seek-toast,
+  .mobile-unlock-pill {
+    display: none !important;
+  }
+}
+
+/* KOVA PLAY Netflix-style Splash Intro */
+.kova-intro-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #05070d;
+  opacity: 1;
+  transition: opacity .45s ease;
+}
+
+.kova-intro-splash.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kova-intro-video {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  object-fit: cover;
+  display: block;
+  background: #05070d;
+}
+
+/* ============================================================================
+   NETFLIX-STYLE TOP-ONLY MOBILE NAVIGATION & TOP-ACTION VIDEO PLAYER (v17)
+   Zero bottom dock, clean 2-tier top navigation, ultra-clean bottom player bar
+   ============================================================================ */
+.mobile-top-icon-btn {
+  display: none !important;
+}
+
+@media (max-width: 640px), (max-width: 1180px) and (orientation: landscape) and (max-height: 600px), (max-width: 1180px) and (pointer: coarse) {
+  :root {
+    --mobile-app-dock: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* 1. Completely remove bottom navigation dock on mobile */
+  .xuper-topbar .xuper-sidebar {
+    display: none !important;
+  }
+
+  .xuper-content {
+    padding-bottom: max(22px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  body[data-section="tv"] #live-tv-panel.live-tv-panel:not(.hidden) {
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 2. Topbar clean icons (Search + Mi Lista + Profile + Menu) */
+  .xuper-topbar .mobile-top-icon-btn {
+    display: inline-flex !important;
+    flex: 0 0 40px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    border: 1px solid rgba(255, 255, 255, .1) !important;
+    background: rgba(255, 255, 255, .055) !important;
+    color: #f1f5f9 !important;
+    cursor: pointer !important;
+    touch-action: manipulation !important;
+  }
+
+  .xuper-topbar .mobile-top-icon-btn svg {
+    width: 20px !important;
+    height: 20px !important;
+    fill: currentColor !important;
+  }
+
+  .mobile-search-open .xuper-topbar .mobile-top-icon-btn {
+    display: none !important;
+  }
+
+  body .xuper-topbar .topbar-right .pill-btn[data-action="go-favorites"],
+  .xuper-topbar .topbar-right .profile-switcher-btn {
+    flex: 0 0 40px !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+
+  /* 3. Always-visible Netflix-style Top Category Tabs across all sections (hidden in Search) */
+  body:not(.mobile-search-open) #mobile-home-categories {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100% !important;
+    min-height: 46px !important;
+    margin: 0 !important;
+    padding: 6px var(--mobile-app-gutter) 8px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    box-sizing: border-box !important;
+    background: rgba(8, 11, 17, .96) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, .06) !important;
+    scrollbar-width: none !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  #mobile-home-categories button {
+    flex: 0 0 auto !important;
+    min-height: 34px !important;
+    padding: 0 14px !important;
+    border: 1px solid rgba(255, 255, 255, .14) !important;
+    border-radius: 999px !important;
+    color: rgba(241, 245, 249, .84) !important;
+    background: rgba(255, 255, 255, .05) !important;
+    font-size: .8rem !important;
+    font-weight: 700 !important;
+    white-space: nowrap !important;
+    transition: background .15s ease, color .15s ease, border-color .15s ease !important;
+  }
+
+  #mobile-home-categories button.is-active {
+    color: #090d16 !important;
+    background: #ffffff !important;
+    border-color: #ffffff !important;
+  }
+
+  .mobile-more-overlay {
+    padding-bottom: max(14px, env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 4. Video Player: ALL utility actions at the TOP, ONLY sleek scrubber at the BOTTOM */
+  .player-overlay .osd-controls {
+    display: none !important;
+  }
+
+  .player-overlay .osd-status-pill,
+  .player-overlay .osd-proxy-pill {
+    display: none !important;
+  }
+
+  .player-overlay .osd-top {
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+  }
+
+  .player-overlay .osd-top-right {
+    gap: 5px !important;
+  }
+
+  .player-overlay .mobile-osd-icon-btn {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+
+  .player-overlay .mobile-osd-pill-btn {
+    height: 38px !important;
+    min-height: 38px !important;
+  }
+
+  .player-overlay .osd-bottom {
+    padding: 12px max(16px, env(safe-area-inset-right, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)) !important;
+    gap: 0 !important;
+  }
+
+  /* ==========================================================================
+     VISUAL POLISH v19: Authentic Netflix Mobile Aesthetic (Player + Home Hero)
+     ========================================================================== */
+
+  /* A. Full-screen tap backdrop behind OSD */
+  .player-overlay .mobile-tap-backdrop {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 108 !important;
+    background: transparent !important;
+    pointer-events: auto !important;
+  }
+
+  /* B. Clean borderless cinema iconography in player topbar */
+  .player-overlay #btn-close-player,
+  .player-overlay .mobile-osd-icon-btn {
+    border: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, .85)) !important;
+  }
+
+  .player-overlay .mobile-osd-icon-btn {
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+
+  .player-overlay .mobile-osd-icon-btn .ui-svg {
+    width: 22px !important;
+    height: 22px !important;
+  }
+
+  .player-overlay .mobile-osd-pill-btn {
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 11px !important;
+    border: 1px solid rgba(255, 255, 255, .28) !important;
+    background: rgba(0, 0, 0, .38) !important;
+    color: #ffffff !important;
+    font-size: .78rem !important;
+    font-weight: 800 !important;
+  }
+
+  /* C. Sleek borderless center cinema controls (replay_10 | Play/Pause | forward_10) */
+  .player-overlay .mobile-player-center {
+    gap: 44px !important;
+  }
+
+  .player-overlay .mobile-center-seek {
+    width: 56px !important;
+    height: 56px !important;
+    border: 0 !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    filter: drop-shadow(0 3px 10px rgba(0, 0, 0, .85)) !important;
+  }
+
+  .player-overlay .mobile-center-seek .ui-svg {
+    width: 42px !important;
+    height: 42px !important;
+  }
+
+  .player-overlay .mobile-center-play {
+    width: 70px !important;
+    height: 70px !important;
+    border: 0 !important;
+    background: rgba(0, 0, 0, .35) !important;
+    backdrop-filter: blur(8px) !important;
+    -webkit-backdrop-filter: blur(8px) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .45) !important;
+  }
+
+  .player-overlay .mobile-center-play .ui-svg {
+    width: 44px !important;
+    height: 44px !important;
+  }
+
+  /* D. Sleek Netflix-style scrubber (kill ugly default browser blue range thumb!) */
+  .player-overlay .osd-progress-track {
+    position: relative !important;
+    height: 4px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, .28) !important;
+  }
+
+  .player-overlay .osd-seek-input {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    position: absolute !important;
+    inset: -14px 0 !important;
+    width: 100% !important;
+    height: 32px !important;
+    margin: 0 !important;
+    background: transparent !important;
+    cursor: pointer !important;
+  }
+
+  .player-overlay .osd-seek-input::-webkit-slider-runnable-track {
+    height: 4px !important;
+    background: transparent !important;
+  }
+
+  .player-overlay .osd-seek-input::-webkit-slider-thumb {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    width: 14px !important;
+    height: 14px !important;
+    margin-top: -5px !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(94, 231, 255, .35), 0 2px 8px rgba(0, 0, 0, .6) !important;
+  }
+
+  .player-overlay .osd-seek-input::-moz-range-thumb {
+    width: 14px !important;
+    height: 14px !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 0 3px rgba(94, 231, 255, .35), 0 2px 8px rgba(0, 0, 0, .6) !important;
+  }
+
+  /* E. Crisp mobile topbar: brand KOVA on left, Search + Profile + Menu on right (zero duplicates) */
+  .xuper-topbar .mobile-section-title {
+    color: #ffffff !important;
+    opacity: 1 !important;
+    font-weight: 800 !important;
+    letter-spacing: -.02em !important;
+  }
+
+  .xuper-topbar .mobile-top-icon-btn {
+    border: 0 !important;
+    background: transparent !important;
+    color: #f8fafc !important;
+  }
+
+  /* Avoid duplicate Mi Lista button in topbar (it's inside Menu) and duplicate section header */
+  body .xuper-topbar .topbar-right .pill-btn[data-action="go-favorites"] {
+    display: none !important;
+  }
+
+  body[data-section="movies"] .section-meta-bar #current-section-title,
+  body[data-section="series"] .section-meta-bar #current-section-title,
+  body[data-section="kids"] .section-meta-bar #current-section-title,
+  body[data-section="anime"] .section-meta-bar #current-section-title,
+  body[data-section="sports"] .section-meta-bar #current-section-title {
+    display: none !important;
+  }
+
+  /* F. Readable Netflix-style Mobile Hero Card (2:3 vertical poster framing + full-width actions + centered dots) */
+  body #home-hero.home-hero {
+    height: clamp(430px, 58svh, 520px) !important;
+    min-height: 430px !important;
+    max-height: 520px !important;
+    background-position: center top !important;
+    background-size: cover !important;
+  }
+
+  body #home-hero.home-hero::after {
+    content: "" !important;
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+    border-radius: inherit !important;
+    background: linear-gradient(
+      180deg,
+      rgba(5, 7, 13, 0) 34%,
+      rgba(5, 7, 13, .46) 58%,
+      rgba(5, 7, 13, .88) 80%,
+      rgba(5, 7, 13, .98) 100%
+    ) !important;
+  }
+
+  body #home-hero .home-hero-content {
+    left: 16px !important;
+    right: 16px !important;
+    bottom: 36px !important;
+    width: auto !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  body #home-hero .home-hero-title {
+    color: #ffffff !important;
+    font-size: clamp(1.45rem, 6.2vw, 1.95rem) !important;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .65) !important;
+  }
+
+  body #home-hero .home-hero-synopsis {
+    color: rgba(241, 245, 249, .9) !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .6) !important;
+  }
+
+  body #home-hero .home-hero-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: center !important;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  body #home-hero #btn-hero-watch,
+  body #home-hero #btn-hero-info {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 44px !important;
+    height: 44px !important;
+    padding: 0 10px !important;
+    border-radius: 10px !important;
+    font-size: .84rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
+  }
+
+  body #home-hero #btn-hero-watch {
+    background: #ffffff !important;
+    color: #090d16 !important;
+    border: 0 !important;
+  }
+
+  body #home-hero #btn-hero-info {
+    background: rgba(255, 255, 255, .18) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, .24) !important;
+  }
+
+  body #home-hero .hero-carousel-controls {
+    position: absolute !important;
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 10px !important;
+    width: 100% !important;
+    display: flex !important;
+    justify-content: center !important;
+    padding: 0 !important;
+  }
+
+  /* G. Ensure detail modal live video / trailer preview stays cleanly behind title & Play button */
+  .detail-nf-hero .detail-nf-video,
+  .detail-nf-hero .detail-nf-yt-frame {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    z-index: 1 !important;
+    pointer-events: none !important;
+    transform: none !important;
+  }
+
+  .detail-nf-hero .detail-nf-scrim {
+    z-index: 2 !important;
+    pointer-events: none !important;
+  }
+
+  .detail-nf-hero .detail-nf-hero-content {
+    z-index: 5 !important;
+  }
+
+  .detail-nf-hero .detail-nf-mute {
+    z-index: 8 !important;
+    top: 12px !important;
+    left: 12px !important;
+    right: auto !important;
+    bottom: auto !important;
+  }
+
+  /* H. Fix Genre / Year / Sort Filter Dropdowns on Mobile (prevent overflow clipping!) */
+  #filter-bar {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 8px !important;
+    overflow: visible !important;
+    padding: 6px 0 10px !important;
+  }
+
+  #filter-bar .cat-dropdown {
+    position: relative !important;
+  }
+
+  #filter-bar .cat-dd-trigger {
+    min-height: 38px !important;
+    padding: 0 12px !important;
+    font-size: .8rem !important;
+    border-radius: 999px !important;
+  }
+
+  #filter-bar .cat-dropdown.is-open .cat-dd-menu {
+    position: fixed !important;
+    top: auto !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: max(16px, env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    max-height: 58dvh !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    z-index: 9500 !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    padding: 14px !important;
+    border-radius: 18px !important;
+    border: 1px solid rgba(100, 220, 255, .25) !important;
+    background: rgba(12, 16, 26, .98) !important;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .88), 0 0 0 100vmax rgba(0, 0, 0, .48) !important;
+  }
+
+  #filter-bar .cat-dropdown.is-open .cat-dd-menu.cols-1 {
+    grid-template-columns: 1fr !important;
+  }
+
+  #filter-bar .cat-dd-item {
+    min-height: 42px !important;
+    padding: 8px 12px !important;
+    border-radius: 11px !important;
+    font-size: .84rem !important;
+  }
+}
+
+/* ============================================================================
+   DESKTOP & GLOBAL KOVA CINEMA PLAYER POLISH (v21)
+   Clean custom scrubber thumb, no mouse focus rings, refined glass controls
+   ============================================================================ */
+.player-overlay .osd-progress-track {
+  position: relative !important;
+  height: 5px !important;
+  border-radius: 999px !important;
+  background: rgba(255, 255, 255, .24) !important;
+  transition: height .15s ease !important;
+}
+
+.player-overlay .osd-progress-row:hover .osd-progress-track {
+  height: 7px !important;
+}
+
+.player-overlay .osd-progress-fill {
+  border-radius: 999px !important;
+  background: linear-gradient(90deg, #3b82f6 0%, #5ee7ff 100%) !important;
+  box-shadow: 0 0 10px rgba(94, 231, 255, .45) !important;
+}
+
+.player-overlay .osd-seek-input {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background: transparent !important;
+  cursor: pointer !important;
+}
+
+.player-overlay .osd-seek-input::-webkit-slider-runnable-track {
+  height: 5px !important;
+  background: transparent !important;
+}
+
+.player-overlay .osd-seek-input::-webkit-slider-thumb {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 14px !important;
+  height: 14px !important;
+  margin-top: -4.5px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(94, 231, 255, .32), 0 2px 8px rgba(0, 0, 0, .65) !important;
+  transition: transform .14s ease !important;
+}
+
+.player-overlay .osd-seek-input:hover::-webkit-slider-thumb {
+  transform: scale(1.18) !important;
+}
+
+.player-overlay .osd-seek-input::-moz-range-thumb {
+  width: 14px !important;
+  height: 14px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 3px rgba(94, 231, 255, .32), 0 2px 8px rgba(0, 0, 0, .65) !important;
+}
+
+@media (min-width: 1181px), (min-width: 641px) and (min-height: 601px) and (pointer: fine) {
+  .player-overlay .osd-status-pill {
+    padding: 6px 12px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(94, 231, 255, .28) !important;
+    background: rgba(10, 14, 24, .74) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #7de3ff !important;
+    font-size: .74rem !important;
+    font-weight: 800 !important;
+    letter-spacing: .04em !important;
+    box-shadow: none !important;
+  }
+
+  .player-overlay.is-live-mode .osd-status-pill {
+    border-color: rgba(248, 113, 113, .45) !important;
+    background: rgba(185, 28, 28, .78) !important;
+    color: #ffffff !important;
+  }
+
+  .player-overlay .osd-controls .player-icon-btn:focus:not(:focus-visible),
+  .player-overlay .osd-controls #btn-play-pause:focus:not(:focus-visible),
+  .player-overlay .osd-back-btn:focus:not(:focus-visible) {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  .player-overlay .osd-controls #btn-play-pause {
+    width: 48px !important;
+    min-width: 48px !important;
+    height: 48px !important;
+    border: 0 !important;
+    background: #ffffff !important;
+    color: #090d16 !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .45) !important;
+  }
+
+  .player-overlay .osd-controls #btn-play-pause:hover {
+    transform: scale(1.06) !important;
+    background: #f1f5f9 !important;
+  }
+
+  .player-overlay .osd-controls .player-icon-btn:not(#btn-play-pause) {
+    border: 0 !important;
+    background: transparent !important;
+    color: rgba(248, 250, 252, .9) !important;
+    border-radius: 50% !important;
+  }
+
+  .player-overlay .osd-controls .player-icon-btn:not(#btn-play-pause):hover {
+    background: rgba(255, 255, 255, .14) !important;
+    color: #ffffff !important;
+  }
+}
+
+/* ============================================================================
+   KOVA SLEEK SLIDE-IN HAMBURGER DRAWER (v25)
+   ============================================================================ */
+.kova-drawer-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9800 !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  align-items: stretch !important;
+  padding: 0 !important;
+  background: rgba(3, 6, 12, 0) !important;
+  backdrop-filter: blur(0px) !important;
+  -webkit-backdrop-filter: blur(0px) !important;
+  transition: background .24s ease, backdrop-filter .24s ease !important;
+}
+
+.kova-drawer-overlay.hidden {
+  display: none !important;
+}
+
+.kova-drawer-overlay.is-open {
+  background: rgba(3, 6, 12, .68) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+}
+
+.kova-drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(86vw, 330px);
+  height: 100dvh;
+  background: linear-gradient(180deg, #0d1320 0%, #080b12 100%);
+  border-left: 1px solid rgba(100, 220, 255, .14);
+  box-shadow: -16px 0 48px rgba(0, 0, 0, .75);
+  transform: translateX(100%);
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1);
+  overflow: hidden;
+}
+
+.kova-drawer-overlay.is-open .kova-drawer {
+  transform: translateX(0);
+}
+
+.kova-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+}
+
+.kova-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kova-drawer-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(94, 231, 255, .35);
+}
+
+.kova-drawer-brand h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 850;
+  letter-spacing: -.01em;
+}
+
+.kova-drawer-brand span {
+  display: block;
+  color: rgba(148, 163, 184, .82);
+  font-size: .72rem;
+}
+
+.kova-drawer-close {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  border-radius: 50% !important;
+  border: 0 !important;
+  background: rgba(255, 255, 255, .07) !important;
+  color: #f1f5f9 !important;
+  font-size: 1.4rem !important;
+  line-height: 1 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.kova-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kova-drawer-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(94, 231, 255, .2);
+  background: linear-gradient(135deg, rgba(47, 107, 255, .14), rgba(94, 231, 255, .06));
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kova-drawer-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(94, 231, 255, .45);
+  background: #141c2c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kova-drawer-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kova-drawer-profile-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kova-drawer-profile-meta strong {
+  font-size: .92rem;
+  font-weight: 750;
+  color: #ffffff;
+}
+
+.kova-drawer-profile-meta small {
+  font-size: .73rem;
+  color: rgba(203, 213, 225, .72);
+}
+
+.kova-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kova-drawer-label {
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: rgba(148, 163, 184, .78);
+  padding-left: 2px;
+}
+
+.kova-drawer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kova-drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, .06);
+  background: rgba(255, 255, 255, .035);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+
+.kova-drawer-row:active {
+  background: rgba(94, 231, 255, .12);
+  border-color: rgba(94, 231, 255, .3);
+}
+
+.kova-drawer-row-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, .12);
+  color: #64dcff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.kova-drawer-row-ico svg {
+  width: 19px;
+  height: 19px;
+  fill: currentColor;
+}
+
+.kova-drawer-row-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kova-drawer-row-txt strong {
+  font-size: .88rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.kova-drawer-row-txt small {
+  font-size: .72rem;
+  color: rgba(148, 163, 184, .82);
+}
+
+.kova-drawer-chevron {
+  color: rgba(148, 163, 184, .55);
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.kova-drawer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.kova-drawer-chip {
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .11);
+  background: rgba(255, 255, 255, .05);
+  color: #e2e8f0;
+  font-size: .8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.kova-drawer-chip:active {
+  background: #ffffff;
+  color: #090d16;
+  border-color: #ffffff;
+}
+
+.kova-drawer-foot {
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, .07);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgba(148, 163, 184, .7);
+  font-size: .72rem;
+}
+
+.kova-drawer-foot span {
+  font-weight: 800;
+  letter-spacing: .06em;
+  color: rgba(226, 232, 240, .85);
+}
+
+/* Pinch-to-Zoom feedback pill in player */
+.player-overlay .mobile-pinch-toast {
+  position: absolute !important;
+  top: 22% !important;
+  left: 50% !important;
+  transform: translate(-50%, -8px) scale(.92) !important;
+  z-index: 160 !important;
+  padding: 9px 18px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(94, 231, 255, .36) !important;
+  background: rgba(8, 12, 22, .86) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  color: #ffffff !important;
+  font-size: .85rem !important;
+  font-weight: 800 !important;
+  letter-spacing: .01em !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+  transition: opacity .18s ease, transform .18s ease !important;
+}
+
+.player-overlay .mobile-pinch-toast.is-visible {
+  opacity: 1 !important;
+  transform: translate(-50%, 0) scale(1) !important;
+}
+
+/* ============================================================================
+   NETFLIX 2026 MOBILE EDITION (v26)
+   Ambient gradient, rounded-rect glass chips, clean 2:3 stacked-CTA hero,
+   floating glass pill dock & crisp 3-up carousel rows
+   ============================================================================ */
+.kova-floating-dock {
+  display: none !important;
+}
+
+@media (max-width: 640px), (max-width: 1180px) and (orientation: landscape) and (max-height: 600px), (max-width: 1180px) and (pointer: coarse) {
+  :root {
+    --kova-ambient-top: rgba(18, 58, 78, 0.92);
+  }
+
+  /* 1. Ambient dynamic top backdrop fading smoothly to OLED black */
+  .xuper-shell {
+    background: linear-gradient(
+      180deg,
+      var(--kova-ambient-top) 0%,
+      rgba(10, 28, 40, .62) 24%,
+      #07090e 52%,
+      #07090e 100%
+    ) !important;
+  }
+
+  /* 2. Minimalist topbar: KOVA emblem + "Inicio" on left, clean menu icon on right */
+  .xuper-topbar {
+    background: transparent !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+    transition: background .22s ease !important;
+  }
+
+  body.mobile-content-scrolled .xuper-topbar {
+    background: rgba(7, 9, 14, .88) !important;
+    backdrop-filter: blur(18px) !important;
+    -webkit-backdrop-filter: blur(18px) !important;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .35) !important;
+  }
+
+  .mobile-section-logo {
+    border: 0 !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+  }
+
+  .xuper-topbar .mobile-section-title {
+    font-size: 1.32rem !important;
+    font-weight: 600 !important;
+    letter-spacing: -.02em !important;
+    color: #ffffff !important;
+  }
+
+  /* Hide duplicate Search & Profile from topbar (they live in the floating glass dock!) */
+  body:not(.mobile-search-open) .xuper-topbar #mobile-top-search-btn,
+  body:not(.mobile-search-open) .xuper-topbar .profile-switcher-btn {
+    display: none !important;
+  }
+
+  /* 3. Rounded-rect translucent glass category chips */
+  body:not(.mobile-search-open) #mobile-home-categories {
+    background: transparent !important;
+    border-bottom: 0 !important;
+    padding: 4px 16px 10px !important;
+    gap: 8px !important;
+  }
+
+  #mobile-home-categories button {
+    min-height: 38px !important;
+    padding: 0 16px !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(255, 255, 255, .24) !important;
+    background: rgba(255, 255, 255, .09) !important;
+    backdrop-filter: blur(10px) !important;
+    -webkit-backdrop-filter: blur(10px) !important;
+    color: #ffffff !important;
+    font-size: .84rem !important;
+    font-weight: 600 !important;
+  }
+
+  #mobile-home-categories button.is-active {
+    background: rgba(255, 255, 255, .26) !important;
+    border-color: rgba(255, 255, 255, .75) !important;
+    color: #ffffff !important;
+  }
+
+  /* 4. Hero Card: clean 2:3 poster, single centered tag line, 2 stacked full-width buttons */
+  body #home-hero.home-hero {
+    width: calc(100% - 32px) !important;
+    height: clamp(460px, 63svh, 570px) !important;
+    min-height: 460px !important;
+    max-height: 570px !important;
+    margin: 4px 16px 22px !important;
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, .18) !important;
+    background-position: center top !important;
+    background-size: cover !important;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, .5) !important;
+    cursor: pointer !important;
+  }
+
+  body #home-hero.home-hero::after {
+    background: linear-gradient(
+      180deg,
+      rgba(6, 9, 14, 0) 44%,
+      rgba(6, 9, 14, .58) 68%,
+      rgba(6, 9, 14, .92) 86%,
+      rgba(6, 9, 14, .98) 100%
+    ) !important;
+  }
+
+  body #home-hero .home-hero-badges,
+  body #home-hero .hero-carousel-controls {
+    display: none !important;
+  }
+
+  body #home-hero .home-hero-content {
+    position: absolute !important;
+    left: 16px !important;
+    right: 16px !important;
+    bottom: 16px !important;
+    width: calc(100% - 32px) !important;
+    max-width: calc(100% - 32px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    align-items: center !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+  }
+
+  body #home-hero .home-hero-title {
+    font-size: clamp(1.38rem, 5.8vw, 1.8rem) !important;
+    font-weight: 850 !important;
+    line-height: 1.08 !important;
+    text-align: center !important;
+    margin: 0 !important;
+  }
+
+  body #home-hero .home-hero-synopsis {
+    display: block !important;
+    -webkit-line-clamp: 1 !important;
+    font-size: .76rem !important;
+    font-weight: 600 !important;
+    color: rgba(241, 245, 249, .9) !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    margin: 0 !important;
+  }
+
+  body #home-hero .home-hero-actions {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    margin-top: 2px !important;
+  }
+
+  body #home-hero #btn-hero-watch,
+  body #home-hero #btn-hero-info {
+    width: 100% !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    border-radius: 6px !important;
+    font-size: .92rem !important;
+    font-weight: 750 !important;
+  }
+
+  body #home-hero #btn-hero-watch {
+    background: #ffffff !important;
+    color: #090c12 !important;
+    border: 0 !important;
+  }
+
+  body #home-hero #btn-hero-info {
+    background: rgba(66, 70, 78, .76) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, .14) !important;
+  }
+
+  /* 5. Cleaner 3-up carousel cards (hide noisy source badges on home rows) */
+  .netflix-row-track {
+    gap: 8px !important;
+    padding: 2px 16px 12px !important;
+  }
+
+  .netflix-card {
+    flex: 0 0 clamp(104px, 29.5vw, 122px) !important;
+    width: clamp(104px, 29.5vw, 122px) !important;
+    border-radius: 8px !important;
+    border: 0 !important;
+  }
+
+  body[data-section="featured"] .netflix-card .card-top-badges {
+    display: none !important;
+  }
+
+  .xuper-content {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  /* 6. Floating Glass Pill Dock (Netflix 2026 signature bottom pill) */
+  .kova-floating-dock {
+    position: fixed !important;
+    left: 50% !important;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px)) !important;
+    transform: translateX(-50%) !important;
+    z-index: 120 !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: center !important;
+    width: min(calc(100vw - 32px), 358px) !important;
+    height: 62px !important;
+    padding: 5px 6px !important;
+    border-radius: 999px !important;
+    border: 1px solid rgba(255, 255, 255, .14) !important;
+    background: rgba(24, 27, 34, .82) !important;
+    backdrop-filter: blur(22px) saturate(160%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(160%) !important;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, .65) !important;
+  }
+
+  body.mobile-keyboard-open .kova-floating-dock {
+    display: none !important;
+  }
+
+  .kova-dock-btn {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 3px !important;
+    height: 50px !important;
+    padding: 0 4px !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: rgba(226, 232, 240, .7) !important;
+    font-size: .64rem !important;
+    font-weight: 650 !important;
+    cursor: pointer !important;
+    touch-action: manipulation !important;
+    -webkit-tap-highlight-color: transparent !important;
+    transition: background .16s ease, color .16s ease !important;
+  }
+
+  .kova-dock-btn svg {
+    width: 22px !important;
+    height: 22px !important;
+    fill: currentColor !important;
+  }
+
+  .kova-dock-btn.is-active {
+    background: rgba(255, 255, 255, .13) !important;
+    color: #ffffff !important;
+  }
+
+  .kova-dock-avatar {
+    width: 23px !important;
+    height: 23px !important;
+    border-radius: 6px !important;
+    overflow: hidden !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: 1px solid rgba(255, 255, 255, .28) !important;
+  }
+
+  .kova-dock-avatar img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+  }
 }

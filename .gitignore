@@ -1,5 +1,6 @@
 node_modules/
 bin/
+.cache/
 *.exe
 *.log
 .DS_Store
@@ -11,3 +12,8 @@ android/app/src/main/assets/public/
 android/app/build/
 android/.gradle/
 *.apk
+
+.youtube-oauth.json
+.youtube-tokens.json
+.spotify-oauth.json
+.spotify-tokens.json

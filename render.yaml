@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: xuper-tv-pro
+    name: kova-play
     runtime: docker
     plan: free
     region: oregon

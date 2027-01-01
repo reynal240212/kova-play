@@ -44,7 +44,7 @@
       };
 
       const imgApiBase = (window.location.protocol === "file:" || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()))
-        ? "https://xuper-tv-pro.onrender.com"
+        ? "https://servidor.tail17d29a.ts.net:8444"
         : "";
 
       // 1. MovieZone (Películas, Series y Animes) — se pinta al instante sin esperar a AnimeFLV
@@ -364,6 +364,34 @@
       return;
     }
 
+    if (typeof window.toVimeoEmbedUrl === "function" && window.toVimeoEmbedUrl(urlValue)) {
+      const vimeoItem = {
+        id: `custom-vimeo-${Date.now()}`,
+        number: "VM",
+        name: `Video Vimeo (${urlValue.replace(/^https?:\/\/(?:www\.|player\.)?vimeo\.com\//i, "").slice(0, 24)})`,
+        group: "Vimeo",
+        genres: ["Películas", "Vimeo"],
+        section: "movies",
+        kind: "PELÍCULA",
+        isVod: true,
+        score: "9.0",
+        url: urlValue
+      };
+      const nonSame = state.allChannels.filter((c) => c.url !== urlValue);
+      state.allChannels = [vimeoItem, ...nonSame];
+      clearSearchInput(false);
+      updateBadges();
+      selectSection("movies");
+      dom.modalFeedback.style.color = "#22c55e";
+      dom.modalFeedback.textContent = "¡Video de Vimeo añadido a Películas!";
+      setTimeout(() => {
+        dom.m3uModal.classList.add("hidden");
+        const idx = state.filteredChannels.findIndex((c) => c.id === vimeoItem.id);
+        if (idx >= 0 && typeof openPlayer === "function") openPlayer(idx);
+      }, 400);
+      return;
+    }
+
     dom.modalFeedback.style.color = "#ff8533";
     dom.modalFeedback.textContent = "Descargando lista M3U / VOD...";
     try {
@@ -389,29 +417,46 @@
       return;
     }
 
+    // Marcar automáticamente enlaces de Vimeo dentro de listas M3U como VOD (Películas)
+    const normalizedChannels = parsedChannels.map((ch) => {
+      if (ch && ch.url && typeof window.toVimeoEmbedUrl === "function" && window.toVimeoEmbedUrl(ch.url)) {
+        return Object.assign({}, ch, {
+          isVod: true,
+          section: "movies",
+          kind: "PELÍCULA",
+          group: ch.group && ch.group !== "Lista M3U" ? ch.group : "Vimeo"
+        });
+      }
+      return ch;
+    });
+    const hasOnlyVimeoVod = normalizedChannels.every((c) => c.isVod);
+
     // Combinar el catálogo base con los nuevos canales cargados y guardar en estado
     const nonCustom = state.allChannels.filter((c) => !String(c.id || "").startsWith("custom-"));
-    state.allChannels = [...parsedChannels, ...nonCustom];
+    state.allChannels = [...normalizedChannels, ...nonCustom];
     clearSearchInput(false);
     updateBadges();
-    selectSection("tv");
+    selectSection(hasOnlyVimeoVod ? "movies" : "tv");
 
-    // También mostrarlos en el panel de TV en Vivo inmediatamente
-    state.livePanelChannels = parsedChannels;
-    if (dom.liveListTitle) {
-      dom.liveListTitle.textContent = `Lista Cargada (${parsedChannels.length} canales)`;
-    }
-    applyLiveChannelListFilter();
-    if (state.filteredLivePanelChannels.length > 0) {
-      playChannelInLivePreview(0);
+    // También mostrarlos en el panel de TV en Vivo si hay canales en vivo
+    const liveLoaded = normalizedChannels.filter((c) => !c.isVod);
+    if (liveLoaded.length > 0) {
+      state.livePanelChannels = liveLoaded;
+      if (dom.liveListTitle) {
+        dom.liveListTitle.textContent = `Lista Cargada (${liveLoaded.length} canales)`;
+      }
+      applyLiveChannelListFilter();
+      if (state.filteredLivePanelChannels.length > 0) {
+        playChannelInLivePreview(0);
+      }
     }
 
     dom.modalFeedback.style.color = "#22c55e";
-    dom.modalFeedback.textContent = `¡${parsedChannels.length} señales añadidas al catálogo!`;
+    dom.modalFeedback.textContent = `¡${normalizedChannels.length} ${hasOnlyVimeoVod ? "videos" : "señales"} añadidos al catálogo!`;
 
     setTimeout(() => {
       dom.m3uModal.classList.add("hidden");
-      setFocus("live", 0);
+      setFocus(hasOnlyVimeoVod ? "grid" : "live", 0);
     }, 550);
   }
 
@@ -485,23 +530,28 @@
   // 11. SOPORTE DE RATÓN / CLIC PARA PC
   // =========================================================================
   function setupMouseFallback() {
+    const isMobileTouchView = () => Boolean(
+      (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) ||
+      (window.matchMedia && window.matchMedia("(max-width: 1024px), (pointer: coarse)").matches)
+    );
+
     if (dom.playerOverlay) {
       dom.playerOverlay.addEventListener("mousemove", () => {
-        if (state.activeZone === "player") {
+        if (state.activeZone === "player" && !isMobileTouchView()) {
           showOsdTemporarily();
         }
       });
 
       dom.playerOverlay.addEventListener("touchstart", () => {
-        if (state.activeZone === "player") {
+        if (state.activeZone === "player" && !isMobileTouchView()) {
           showOsdTemporarily();
         }
-      });
+      }, { passive: true });
     }
 
     document.addEventListener("click", (e) => {
       if (state.activeZone === "player" && !e.target.closest(".focusable")) {
-        showOsdTemporarily();
+        if (!isMobileTouchView()) showOsdTemporarily();
         return;
       }
 

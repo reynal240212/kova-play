@@ -5,6 +5,8 @@ var http = require("http"),
   urlmod = require("url"),
   spawn = require("child_process").spawn,
   dnsx = require("./dnsx"),
+  tsSeek = require("./ts-seek"),
+  cachefly = require("./cachefly"),
   FFMPEG_SRC = process.env.XUPER_FFMPEG_PATH || (__dirname + "/ffmpeg"),
   FFMPEG = FFMPEG_SRC,
   FFMPEG_TMP = require("path").join(require("os").tmpdir(), "xuper-ffmpeg" + ("win32" === process.platform ? ".exe" : "")),
@@ -19,7 +21,11 @@ var http = require("http"),
      presupuesto largo se traducía en "Conectando" de casi dos minutos antes de
      que la app volviera a Modo Normal: ahora el peor caso queda acotado y el
      espectador ve vídeo (Normal) en segundos. */
-  START_BUDGET_MS = 28e3,
+  START_BUDGET_MS = 20e3,
+  /* Limite para ubicar el minuto antes de lanzar ffmpeg; pasado ese tiempo se
+     usa la busqueda propia de ffmpeg. */
+  LOCATE_BUDGET_MS = 3500,
+  MEASURE_BUDGET_MS = 6000,
   startDeadline = 0,
   /* Últimas líneas del relay (solo diagnóstico). Se muestran en
      Diagnóstico → Modo Fluido para saber por qué no arrancó el vídeo. */
@@ -132,26 +138,40 @@ function useTmpExecutable(e) {
         });
   });
 }
+function ensureFromAppDir(e) {
+  verifyExecutable(FFMPEG_SRC, function (t) {
+    if (t)
+      return ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""));
+    try {
+      fs.chmodSync(FFMPEG_SRC, parseInt("755", 8));
+    } catch (e) {}
+    verifyExecutable(FFMPEG_SRC, function (t) {
+      return t
+        ? ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""))
+        : useTmpExecutable(e);
+    });
+  });
+}
 function ensureExecutable(e, t) {
-  return (
-    (e = e || function () {}),
-    "ok" === execState
-      ? e(!0, "")
-      : t || "pending" === execState
-        ? void verifyExecutable(FFMPEG_SRC, function (t) {
-            if (t)
-              return ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""));
-            try {
-              fs.chmodSync(FFMPEG_SRC, parseInt("755", 8));
-            } catch (e) {}
-            verifyExecutable(FFMPEG_SRC, function (t) {
-              return t
-                ? ((FFMPEG = FFMPEG_SRC), setExecState("ok", ""), e(!0, ""))
-                : useTmpExecutable(e);
-            });
-          })
-        : e(!1, execError)
-  );
+  e = e || function () {};
+  if ("ok" === execState) return e(!0, "");
+  if (t || "pending" === execState) {
+    /* Si /tmp ya tiene la copia de un arranque anterior, se prueba primero:
+       en TVs cuyo directorio de aplicaciones está montado sin permiso de
+       ejecución se ahorran dos verificaciones de 5 s antes de llegar aquí. */
+    var tmpExists = !1;
+    try {
+      tmpExists = !!fs.statSync(FFMPEG_TMP).size;
+    } catch (n) {}
+    if (tmpExists)
+      return void verifyExecutable(FFMPEG_TMP, function (t) {
+        return t
+          ? ((FFMPEG = FFMPEG_TMP), setExecState("ok", "tmp"), e(!0, ""))
+          : ensureFromAppDir(e);
+      });
+    return void ensureFromAppDir(e);
+  }
+  return e(!1, execError);
 }
 function stopCurrent() {
   if (current) {
@@ -179,9 +199,11 @@ function register(e, t) {
     o = "ts" === t.container ? "ts" : "mp4";
   return (
     (sessions[r] = {
-      url: e.url,
+      url: cachefly.ffmpegUrl(e.url),
       headers: e.headers || {},
       proxyUrl: t.proxyUrl || "",
+      duration: Number(e.duration) || 0,
+      seekCache: {},
       audio: t.audio || 0,
       hevc: !!t.hevc,
       container: o,
@@ -206,15 +228,16 @@ function buildArgs(e, t, r, o, n) {
     u = [
       "-hide_banner",
       "-loglevel",
-      "warning",
+      /* Los cuadros previos al primer cuadro clave generan avisos sin valor. */
+      o.at && o.at.deep ? "fatal" : "warning",
       "-nostdin",
       /* Sondear 1 MB retrasaba el primer fragmento varios segundos en un CDN
          lento: el espectador veía "Conectando" y el relay se rendía. Con
          ~384 KB basta para detectar vídeo/audio de una señal ya conocida. */
       "-probesize",
-      "384K",
+      o.at && o.at.deep ? "24M" : "384K",
       "-analyzeduration",
-      "300000",
+      o.at && o.at.deep ? "15000000" : "500000",
     ];
   return (
     /^https?:\/\//i.test(c) &&
@@ -226,8 +249,13 @@ function buildArgs(e, t, r, o, n) {
       /^https:/i.test(c) && u.push("-tls_verify", "0"),
       i.ua && u.push("-user_agent", i.ua),
       i.rest && u.push("-headers", i.rest)),
-    t > 0 && u.push("-ss", String(t)),
+    /* Con el byte ya ubicado ffmpeg abre una sola conexion. El -ss de salida
+       recorta hasta el segundo exacto para no desfasar los subtitulos. */
+    o.at
+      ? u.push("-seekable", "0", "-offset", String(o.at.offset))
+      : t > 0 && u.push("-ss", String(t)),
     u.push("-i", c, "-map", "0:v:0"),
+    o.at && o.at.skip > 0 && u.push("-ss", String(o.at.skip)),
     o.aac
       ? u.push(
           "-map",
@@ -243,7 +271,9 @@ function buildArgs(e, t, r, o, n) {
           "-b:a",
           "160k",
           "-ar",
-          "48000"
+          "48000",
+          "-avoid_negative_ts",
+          "make_zero"
         )
       : (u.push("-map", audioMap(r, !r), "-c", "copy"),
         a || !1 === o.bsf || u.push("-bsf:a", "aac_adtstoasc"),
@@ -262,6 +292,76 @@ function buildArgs(e, t, r, o, n) {
           "pipe:1"
         ),
     u
+  );
+}
+/* Ubica el byte del minuto pedido, solo en el primer plan y via proxy. Llama
+   siempre a next(), salvo que el espectador ya haya pedido otra cosa. */
+function locateStart(session, plan, first, start, res, next) {
+  if (!first || !(start > 0) || !plan.viaProxy || !session.proxyUrl)
+    return next(null);
+  var began = Date.now(),
+    job = { ff: null },
+    cancel = tsSeek.locateUrl(
+      session.proxyUrl,
+      start,
+      session.duration,
+      session.seekCache,
+      LOCATE_BUDGET_MS,
+      function (err, at) {
+        res.removeListener("close", stop);
+        current === job && (current = null);
+        log(
+          err
+            ? "minuto no ubicado (" + err.message + "); busca ffmpeg"
+            : "minuto ubicado en " + (Date.now() - began) + " ms con " + at.reads + " lecturas"
+        );
+        next(err ? null : at);
+      }
+    ),
+    stop = function () {
+      cancel();
+      res.removeListener("close", stop);
+      if (res.finished) return;
+      try {
+        res.writeHead(502, { "Access-Control-Allow-Origin": "*" });
+        res.end();
+      } catch (e) {}
+    };
+  job.ff = { kill: stop };
+  current = job;
+  res.on("close", stop);
+}
+/* GET /d/<token>: duracion real en segundos, o 0 si no se pudo saber. No toca
+   el ffmpeg en curso. */
+function sendDuration(session, res) {
+  var send = function () {
+    try {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      });
+      res.end(JSON.stringify({ duration: session.realDuration || 0 }));
+    } catch (e) {}
+  };
+  if (session.realDuration || !session.proxyUrl) return send();
+  tsSeek.measureUrl(
+    session.proxyUrl,
+    session.seekCache,
+    MEASURE_BUDGET_MS,
+    function (err, length) {
+      var listed = session.duration;
+      /* Un archivo con saltos de reloj daria un valor absurdo. */
+      if (!err && listed > 60 && (length < listed / 2 || length > listed * 2))
+        err = new Error("no coincide con el portal");
+      err || (session.realDuration = session.duration = Math.floor(length));
+      log(
+        err
+          ? "duracion no medida (" + err.message + ")"
+          : "duracion medida: " + session.realDuration + " s"
+      );
+      send();
+    }
   );
 }
 function resolveForFfmpeg(e, t) {
@@ -360,6 +460,8 @@ var server = http.createServer(function (e, t) {
       }),
       t.end("aborted")
     );
+  var asked = /^\/d\/([0-9a-f]+)$/.exec(r.pathname || "");
+  if (asked && sessions[asked[1]]) return sendDuration(sessions[asked[1]], t);
   var o = /^\/(s|t)\/([0-9a-f]+)\.(mp4|ts)$/.exec(r.pathname || ""),
     n = o && sessions[o[2]];
   if (!n)
@@ -389,13 +491,13 @@ var server = http.createServer(function (e, t) {
       l.push({ audio: e.audio, aac: e.aac, bsf: e.bsf, viaProxy: !0 }),
       l.push({ audio: e.audio, aac: e.aac, bsf: e.bsf, viaProxy: !1 });
   }
+  /* Modo Fluido transcodifica solo el audio a AAC estereo (aresample=async=1)
+     manteniendo el video en copy: evita pantallas sin audio (AC3/EAC3/DTS)
+     y corrige la deriva de PTS en peliculas largas. Si fallara, cae a copia. */
   (u
     ? f({ audio: i, aac: !0, bsf: !1 })
-    : "ts" === a
-      ? (f({ audio: i, aac: !1, bsf: !0 }),
-        f({ audio: 0, aac: !0, bsf: !1 }))
-      : (f({ audio: i, aac: !1, bsf: !0 }),
-        f({ audio: i, aac: !0, bsf: !1 })),
+    : (f({ audio: i, aac: !0, bsf: !1 }),
+      f({ audio: i, aac: !1, bsf: !0 })),
     stopCurrent(),
     (startDeadline = Date.now() + START_BUDGET_MS),
     (function e(r) {
@@ -408,6 +510,8 @@ var server = http.createServer(function (e, t) {
         );
       ensureExecutable(function (i, u) {
         if (i)
+          locateStart(n, o, 0 === r, c, t, function (at) {
+          o.at = at;
           resolveForFfmpeg(
             o.viaProxy && n.proxyUrl
               ? { url: n.proxyUrl, headers: {}, audio: n.audio, hevc: n.hevc }
@@ -435,8 +539,8 @@ var server = http.createServer(function (e, t) {
                 log(
                   "ffmpeg " + planTxt + (c > 0 ? " desde " + c + "s" : "")
                 );
-                var planCap = r === 0 ? 18e3 : 10e3,
-                  planWait = Math.max(4e3, Math.min(planCap, startDeadline - Date.now()));
+                var planCap = r === 0 ? 8e3 : 6e3,
+                  planWait = Math.max(3e3, Math.min(planCap, startDeadline - Date.now()));
                 var p = setTimeout(function () {
                   if (!u && current && current.ff === i) {
                     (log(
@@ -520,6 +624,7 @@ var server = http.createServer(function (e, t) {
               }
             }
           );
+          });
         else if (
           (log("no se puede ejecutar ffmpeg en esta TV:", u), !t.finished)
         )
@@ -545,22 +650,12 @@ var server = http.createServer(function (e, t) {
     available: function () {
       if ("ok" === execState) return !0;
       if ("noexec" === execState || "missing" === execState) return !1;
-      try {
-        if (fs.accessSync)
-          return (
-            fs.accessSync(
-              FFMPEG,
-              (fs.constants && fs.constants.X_OK) || fs.X_OK || 1
-            ),
-            !0
-          );
-        var e = fs.statSync(FFMPEG);
-        return (
-          "win32" === process.platform || !!(e && e.mode & parseInt("111", 8))
-        );
-      } catch (e) {
-        return !1;
-      }
+      /* Estado "pending": el autotest diferido todavía está verificando o
+         copiando ffmpeg a /tmp (en TVs de 2016 eso puede tardar más que el
+         tiempo que el espectador tarda en dar play). Rechazar Modo Fluido aquí
+         lo mandaba a Normal al instante; el handler HTTP ya espera a que la
+         verificación termine antes de lanzar ffmpeg. */
+      return !0;
     },
     state: function () {
       var out = [],

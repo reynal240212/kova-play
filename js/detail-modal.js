@@ -38,14 +38,18 @@
     const isHttpsOrigin = window.location.protocol === "https:";
     const isFileOrNative = window.location.protocol === "file:" || Boolean(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (customBase) endpoints.push(`${customBase}/api/service`);
-    if (!isFileOrNative) endpoints.push("/api/service");
-    if (!isHttpsOrigin || isFileOrNative) {
+    if (isFileOrNative) {
+      endpoints.push("https://servidor.tail17d29a.ts.net:8444/api/service");
+    } else {
+      endpoints.push("/api/service");
+    }
+    if (!isHttpsOrigin && !isFileOrNative) {
       endpoints.push(
         "http://127.0.0.1:8080/api/service",
         "http://localhost:8080/api/service"
       );
     }
-    endpoints.push("https://xuper-tv-pro.onrender.com/api/service");
+    endpoints.push("https://kova-play.onrender.com/api/service");
 
     const uniqueEndpoints = [...new Set(endpoints)];
     const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 14000;
@@ -97,8 +101,16 @@
   function stopDetailHeroPreview() {
     detailPreviewSeq++;
     const vid = document.getElementById("detail-preview-video");
+    const ytFrame = document.getElementById("detail-preview-frame");
     const muteBtn = document.getElementById("btn-detail-preview-mute");
-    if (muteBtn) muteBtn.classList.add("hidden");
+    if (muteBtn) {
+      muteBtn.classList.add("hidden");
+      muteBtn.onclick = null;
+    }
+    if (ytFrame) {
+      try { ytFrame.src = "about:blank"; } catch (e) {}
+      ytFrame.classList.add("hidden");
+    }
     if (vid) {
       try {
         vid.ontimeupdate = null;
@@ -122,17 +134,61 @@
 
   async function startDetailHeroPreview(item, overrideSeason = null) {
     stopDetailHeroPreview();
-    if (!item || !item.isVod || item.isAnimeFlv) return;
+    if (!item || !item.isVod) return;
+    if (typeof window.getXuperAppSettings === "function" && window.getXuperAppSettings().autoplayPreview === false) return;
     const seq = detailPreviewSeq;
     const vid = document.getElementById("detail-preview-video");
+    const ytFrame = document.getElementById("detail-preview-frame");
     const muteBtn = document.getElementById("btn-detail-preview-mute");
-    if (!vid) return;
+    if (!vid && !ytFrame) return;
 
-    await new Promise((r) => setTimeout(r, 650));
+    await new Promise((r) => setTimeout(r, 550));
     if (seq !== detailPreviewSeq || dom.detailModal.classList.contains("hidden")) return;
 
+    const startYoutubeTrailerFallback = async () => {
+      if (!ytFrame) return false;
+      try {
+        const tRes = await callLocalXuperService("trailer", {
+          title: item.name || item.title || "",
+          year: item.year || "",
+          trailer: item.trailer || ""
+        }, { timeoutMs: 6500 }).catch(() => null);
+        if (seq !== detailPreviewSeq || dom.detailModal.classList.contains("hidden")) return false;
+        if (!tRes || !tRes.returnValue || !tRes.embedUrl) return false;
+
+        let ytMuted = true;
+        ytFrame.src = tRes.embedUrl;
+        ytFrame.classList.remove("hidden");
+        if (muteBtn) {
+          setDetailPreviewMuteIcon(true);
+          muteBtn.classList.remove("hidden");
+          muteBtn.onclick = (e) => {
+            e.stopPropagation();
+            ytMuted = !ytMuted;
+            setDetailPreviewMuteIcon(ytMuted);
+            try {
+              ytFrame.contentWindow.postMessage(
+                JSON.stringify({ event: "command", func: ytMuted ? "mute" : "unMute", args: "" }),
+                "*"
+              );
+            } catch (err) {}
+          };
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    };
+
+    // Para títulos Embed (mz_) o AnimeFLV, cargar directamente el tráiler oficial de YouTube como preview estilo Netflix
+    const isMzOnly = /^mz_/i.test(String(item.portalId || "")) && !item.magisPortalId;
+    if (item.isAnimeFlv || isMzOnly) {
+      await startYoutubeTrailerFallback();
+      return;
+    }
+
     try {
-      let targetId = item.portalId;
+      let targetId = item.magisPortalId || item.portalId;
       let seriesId;
       if (item.isSeries) {
         if (overrideSeason && Array.isArray(overrideSeason.episodes) && overrideSeason.episodes.length > 0) {
@@ -140,22 +196,29 @@
           targetId = ep1.id || ep1.contentId;
           seriesId = overrideSeason.id || item.portalId;
         } else {
-          const det = await callLocalXuperService("detail", { contentId: item.portalId, title: item.name });
+          const det = await callLocalXuperService("detail", { contentId: targetId, title: item.name }).catch(() => null);
           if (seq !== detailPreviewSeq) return;
           const ep1 = det && Array.isArray(det.episodes) && det.episodes[0];
-          if (!ep1) return;
-          targetId = ep1.id || ep1.contentId;
-          seriesId = (det.seasons && det.seasons[0] && det.seasons[0].id) || item.portalId;
+          if (ep1) {
+            targetId = ep1.id || ep1.contentId;
+            seriesId = (det.seasons && det.seasons[0] && det.seasons[0].id) || targetId;
+          }
         }
       }
-      if (!targetId) return;
+      if (!targetId || /^mz_/i.test(String(targetId))) {
+        await startYoutubeTrailerFallback();
+        return;
+      }
 
       const res = await callLocalXuperService("resolveSmooth", {
         contentId: targetId,
         seriesContentId: seriesId
-      });
+      }).catch(() => null);
       if (seq !== detailPreviewSeq || dom.detailModal.classList.contains("hidden")) return;
-      if (!res || !res.returnValue || (!res.proxyPath && !res.url)) return;
+      if (!res || !res.returnValue || (!res.proxyPath && !res.url)) {
+        await startYoutubeTrailerFallback();
+        return;
+      }
 
       let previewUrl = res.proxyPath || res.url;
       if (previewUrl.includes("/s/")) {
@@ -225,8 +288,42 @@
     dom.detailDurationBadge.textContent = srcInfo && srcInfo.source ? `${baseDur} • ${srcInfo.source}` : baseDur;
     dom.detailTitle.textContent = item.name;
     dom.detailGenres.innerHTML = `<strong>Géneros:</strong> ${escapeHtml(Array.isArray(item.genres) ? item.genres.join(", ") : item.group || "Estreno")}`;
-    dom.detailCast.innerHTML = `<strong>Elenco:</strong> ${escapeHtml(item.actors || "No especificado")}`;
-    dom.detailDirector.innerHTML = `<strong>Director:</strong> ${escapeHtml(item.director || "No especificado")}`;
+    const renderMetaLine = (el, label, rawVal) => {
+      if (!el) return;
+      const val = Array.isArray(rawVal) ? rawVal.filter(Boolean).join(", ") : String(rawVal || "").trim();
+      if (val && !/^no especificado$/i.test(val)) {
+        el.innerHTML = `<strong>${label}:</strong> ${escapeHtml(val)}`;
+        el.classList.remove("hidden");
+      } else {
+        el.innerHTML = "";
+        el.classList.add("hidden");
+      }
+    };
+    renderMetaLine(dom.detailCast, "Elenco", item.actors || item.cast);
+    renderMetaLine(dom.detailDirector, "Director", item.director);
+
+    if ((!item.actors && !item.cast && !item.director) && item.portalId && !item.isAnimeFlv) {
+      callLocalXuperService("detail", { contentId: item.magisPortalId || item.portalId, title: item.name }, { timeoutMs: 6500 })
+        .then((det) => {
+          if (!det || !det.returnValue || state.detailItem !== item) return;
+          const castVal = det.actors || det.cast || (det.detail && (det.detail.actors || det.detail.cast)) || "";
+          const dirVal = det.director || (det.detail && det.detail.director) || "";
+          if (castVal) {
+            item.actors = Array.isArray(castVal) ? castVal.join(", ") : String(castVal);
+            renderMetaLine(dom.detailCast, "Elenco", item.actors);
+          }
+          if (dirVal) {
+            item.director = Array.isArray(dirVal) ? dirVal.join(", ") : String(dirVal);
+            renderMetaLine(dom.detailDirector, "Director", item.director);
+          }
+          const synVal = det.synopsis || det.description || det.introduction || "";
+          if (synVal && (!item.synopsis || item.synopsis.length < 30)) {
+            item.synopsis = synVal;
+            if (dom.detailSynopsis) dom.detailSynopsis.textContent = synVal;
+          }
+        })
+        .catch(() => {});
+    }
     dom.detailSynopsis.textContent = item.synopsis || "Sin descripción disponible.";
 
     const isFav = state.favorites.includes(item.id);
@@ -234,15 +331,23 @@
     dom.btnDetailFav.classList.toggle("is-fav", isFav);
     const savedProg = state.playbackProgress && state.playbackProgress[item.id];
     if (savedProg && savedProg.timeSec > 10 && (!savedProg.durationSec || savedProg.timeSec < savedProg.durationSec - 20)) {
+      const titleSeasonMatch = String(item.name || "").match(/(?:\b[TS]|Temporada\s*|Season\s*)(\d{1,2})(?:\b|_)/i);
+      const inferredSNum = titleSeasonMatch ? Number(titleSeasonMatch[1]) : 0;
+      let resumeEpLabel = savedProg.episodeLabel || "";
+      if (inferredSNum > 1 && /^T1(\s*[•·])/i.test(resumeEpLabel)) {
+        resumeEpLabel = resumeEpLabel.replace(/^T1(\s*[•·])/i, `T${inferredSNum}$1`);
+        savedProg.episodeLabel = resumeEpLabel;
+      }
       item._resumeSaved = savedProg;
-      dom.btnDetailPlay.textContent = savedProg.episodeLabel
-        ? `▶ Reanudar ${savedProg.episodeLabel} (${formatMediaTime(savedProg.timeSec)})`
+      dom.btnDetailPlay.textContent = resumeEpLabel
+        ? `▶ Reanudar ${resumeEpLabel} (${formatMediaTime(savedProg.timeSec)})`
         : `▶ Reanudar (${formatMediaTime(savedProg.timeSec)})`;
     } else {
       item._resumeSaved = null;
       dom.btnDetailPlay.textContent = item.isSeries ? "▶ Reproducir Ep. 1" : "▶ Reproducir";
     }
 
+    renderDetailSourceButtons(item);
     renderDetailRelatedTitles(item);
     startDetailHeroPreview(item);
 
@@ -283,45 +388,115 @@
       } catch (e) {
         dom.detailEpisodesGrid.innerHTML = `<span style="color:#9ca3af;">Inicia el servidor local para listar los episodios.</span>`;
       }
-    } else if (item.isSeries && item.portalId) {
+    } else if ((item.isSeries || item.type === "series" || item.type === "teleplay") && (item.portalId || item.mzPortalId)) {
       dom.detailEpisodesSection.classList.remove("hidden");
       dom.detailEpisodesGrid.innerHTML = `<span style="color:#ff8533;font-weight:700;">⏳ Cargando temporadas y episodios...</span>`;
       try {
-        const res = await callLocalXuperService("detail", { contentId: item.portalId, title: item.name });
+        let detailContentId = item.portalId || item.mzPortalId;
+        let res = await callLocalXuperService("detail", { contentId: detailContentId, season: 1, title: item.name }).catch(() => null);
+        // Si la fuente principal no devolvió episodios (ej. Xuper/Magis caído), intentar con el ID de Embed o buscar por título
+        if (!res || !res.returnValue || !Array.isArray(res.episodes) || res.episodes.length === 0) {
+          let fallbackId = item.mzPortalId && item.mzPortalId !== detailContentId ? item.mzPortalId : null;
+          if (!fallbackId && typeof findSourcePortalIdByTitle === "function") {
+            fallbackId = await findSourcePortalIdByTitle(item, "embed");
+          }
+          if (fallbackId) {
+            const fbRes = await callLocalXuperService("detail", { contentId: fallbackId, season: 1, title: item.name }).catch(() => null);
+            if (fbRes && fbRes.returnValue && Array.isArray(fbRes.episodes) && fbRes.episodes.length > 0) {
+              res = fbRes;
+              detailContentId = fallbackId;
+            }
+          }
+        }
+        if (state.detailItem !== item) return;
         if (res && res.returnValue && Array.isArray(res.episodes) && res.episodes.length > 0) {
           const apiSeasons = Array.isArray(res.seasons) && res.seasons.length > 0
             ? res.seasons
-            : [{ id: item.portalId, number: 1 }];
+            : [{ id: detailContentId, number: 1 }];
           const mergedMap = new Map();
           if (apiSeasons.length <= 1 && Array.isArray(item.groupedSeasons)) {
             item.groupedSeasons.forEach((gs) => {
-              mergedMap.set(String(gs.id), {
+              const sNum = Number(gs.seasonNumber || 1);
+              mergedMap.set(`${gs.id}::S${sNum}`, {
                 id: gs.id,
-                seasonNumber: gs.seasonNumber,
-                title: gs.title || `Temporada ${gs.seasonNumber}`,
-                episodes: gs.id === item.portalId ? res.episodes : []
+                seasonNumber: sNum,
+                title: gs.title || `Temporada ${sNum}`,
+                episodes: gs.id === detailContentId ? res.episodes : []
               });
             });
           }
           const seenSeasonNums = new Set(Array.from(mergedMap.values()).map((x) => Number(x.seasonNumber)));
           apiSeasons.forEach((s, idx) => {
-            const sid = String(s.id || item.portalId);
-            const sNum = Number(s.number || s.seasonNumber || idx + 1);
-            if (!mergedMap.has(sid) && !seenSeasonNums.has(sNum)) {
+            const isNumeric = typeof s === "number" || typeof s === "string";
+            const sid = isNumeric ? String(detailContentId) : String(s.id || detailContentId);
+            const sNum = isNumeric ? (Number(s) || idx + 1) : Number(s.number || s.seasonNumber || idx + 1);
+            const mapKey = `${sid}::S${sNum}`;
+            const isFirstSeasonLoaded = isNumeric
+              ? (sNum === Number(res.seasonNumber || 1))
+              : (String(sid) === String(detailContentId));
+            if (!mergedMap.has(mapKey) && !seenSeasonNums.has(sNum)) {
               seenSeasonNums.add(sNum);
-              mergedMap.set(sid, {
-                id: s.id || item.portalId,
+              mergedMap.set(mapKey, {
+                id: sid,
                 seasonNumber: sNum,
-                title: s.title || `Temporada ${sNum}`,
-                episodes: (s.id === item.portalId || idx === 0) ? res.episodes : (s.episodes || [])
+                title: (!isNumeric && s.title) ? s.title : `Temporada ${sNum}`,
+                episodes: isFirstSeasonLoaded ? res.episodes : ((!isNumeric && Array.isArray(s.episodes)) ? s.episodes : [])
               });
-            } else if (mergedMap.has(sid) && (s.id === item.portalId || idx === 0)) {
-              mergedMap.get(sid).episodes = res.episodes;
+            } else if (mergedMap.has(mapKey) && isFirstSeasonLoaded) {
+              mergedMap.get(mapKey).episodes = res.episodes;
             }
           });
           state.detailSeasons = Array.from(mergedMap.values()).sort((a, b) => (a.seasonNumber || 0) - (b.seasonNumber || 0));
-          const activeIdx = Math.max(0, state.detailSeasons.findIndex((s) => s.id === item.portalId));
-          renderDetailSeasons(activeIdx);
+          if (state.detailSeasons.length === 1 && Number(state.detailSeasons[0].seasonNumber || 1) === 1) {
+            const titleSeasonMatch = String(item.name || "").match(/(?:\b[TS]|Temporada\s*|Season\s*)(\d{1,2})(?:\b|_)/i);
+            if (titleSeasonMatch && Number(titleSeasonMatch[1]) > 1) {
+              const realSNum = Number(titleSeasonMatch[1]);
+              state.detailSeasons[0].seasonNumber = realSNum;
+              state.detailSeasons[0].title = `Temporada ${realSNum}`;
+            }
+          }
+          renderDetailSeasons(0);
+
+          // Auto-descubrir temporadas faltantes en el servidor si solo llegó 1 temporada
+          if (state.detailSeasons.length <= 1 && item.name) {
+            const seasonRe = /(?:\s*[-–:|]?\s*|\s+)(?:Season|Temporada|Temp\.?|T|S)\s*0*(\d{1,2})\s*$/i;
+            const baseTitle = String(item.name).replace(seasonRe, "").replace(/\s*\((?:19|20)\d{2}\)\s*$/g, "").trim();
+            const normBase = baseTitle.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+            if (normBase.length >= 3) {
+              callLocalXuperService("search", { value: baseTitle, pageNum: 1 }, { timeoutMs: 7000 })
+                .then((sRes) => {
+                  if (state.detailItem !== item || !sRes || !sRes.returnValue || !Array.isArray(sRes.items)) return;
+                  const existingNums = new Set(state.detailSeasons.map((x) => Number(x.seasonNumber)));
+                  let addedAny = false;
+                  sRes.items.forEach((cand) => {
+                    if (!cand || !cand.id || String(cand.id) === String(detailContentId)) return;
+                    const cName = String(cand.title || cand.name || "").trim();
+                    const m = cName.match(seasonRe);
+                    if (!m) return;
+                    const cBase = cName.slice(0, m.index).replace(/[-–:|,\s]+$/, "").trim()
+                      .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+                    const sNum = parseInt(m[1], 10);
+                    if (cBase === normBase && sNum > 0 && !existingNums.has(sNum)) {
+                      existingNums.add(sNum);
+                      state.detailSeasons.push({
+                        id: String(cand.id),
+                        seasonNumber: sNum,
+                        title: `Temporada ${sNum}`,
+                        episodes: []
+                      });
+                      addedAny = true;
+                    }
+                  });
+                  if (addedAny) {
+                    const currentActiveId = state.detailSeasons[state.detailSelectedSeasonIdx] && state.detailSeasons[state.detailSelectedSeasonIdx].id;
+                    state.detailSeasons.sort((a, b) => (a.seasonNumber || 0) - (b.seasonNumber || 0));
+                    const newIdx = Math.max(0, state.detailSeasons.findIndex((s) => s.id === currentActiveId));
+                    renderDetailSeasons(newIdx);
+                  }
+                })
+                .catch(() => {});
+            }
+          }
         } else {
           dom.detailEpisodesGrid.innerHTML = `<span style="color:#9ca3af;">Haz clic en "Reproducir" arriba para iniciar la serie.</span>`;
         }
@@ -471,7 +646,11 @@
     if ((!activeSeason.episodes || activeSeason.episodes.length === 0) && activeSeason.id) {
       dom.detailEpisodesGrid.innerHTML = `<span style="color:#007aff;font-weight:700;">Cargando episodios de Temporada ${activeSeason.seasonNumber}...</span>`;
       try {
-        const res = await callLocalXuperService("detail", { contentId: activeSeason.id, title: state.detailItem ? state.detailItem.name : "" });
+        const res = await callLocalXuperService("detail", {
+          contentId: activeSeason.id,
+          season: activeSeason.seasonNumber || 1,
+          title: state.detailItem ? state.detailItem.name : ""
+        });
         if (res && res.returnValue && Array.isArray(res.episodes)) {
           activeSeason.episodes = res.episodes;
         }
@@ -497,7 +676,7 @@
       const rawTitle = String(ep.title || ep.name || "").trim();
       const isGenericSeasonTitle = /_\d+$/.test(rawTitle) || /Season\s+\d+\s*[-–]\s*\d+\s*$/i.test(rawTitle);
       const cleanTitle = rawTitle && !isGenericSeasonTitle ? rawTitle : `Episodio ${epNum}`;
-      const epThumb = ep.poster || ep.backdrop || fallbackThumb;
+      const epThumb = ep.poster || ep.backdrop || ep.picture || fallbackThumb;
       epBtn.innerHTML = `
         <span class="ep-nf-num">${epNum}</span>
         <div class="ep-nf-thumb">
@@ -535,9 +714,98 @@
     return idx >= 0 ? idx : 0;
   }
 
-  async function playPortalVodItem(item, episodeContentId = null, episodeLabel = "", customSeriesId = null) {
+  function renderDetailSourceButtons(item) {
+    const bar = document.getElementById("detail-sources-bar");
+    if (!bar) return;
+    bar.innerHTML = "";
+    if (!item || !item.isVod) {
+      bar.classList.add("hidden");
+      return;
+    }
+
+    const info = typeof getPlaybackSourceBadgeInfo === "function"
+      ? getPlaybackSourceBadgeInfo(item)
+      : { hasXuper: false, hasEmbed: false };
+
+    const makeBtn = (cls, titleText, subText, tooltip, onClick) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `detail-source-btn ${cls}`;
+      btn.title = tooltip;
+      btn.innerHTML = `<span>${escapeHtml(titleText)}</span><span class="detail-source-sub">${escapeHtml(subText)}</span>`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onClick();
+      });
+      return btn;
+    };
+
+    if (item.isAnimeFlv) {
+      bar.appendChild(makeBtn(
+        "is-xuper",
+        "▶ AnimeFLV (Tu reproductor)",
+        "0 anuncios",
+        "Reproducir en tu reproductor nativo sin anuncios",
+        () => playPortalVodItem(item, null, "", null, { preferredSource: "xuper" })
+      ));
+      bar.appendChild(makeBtn(
+        "is-embed",
+        "▶ Embed (Respaldo)",
+        "Con anuncios",
+        "Buscar y reproducir en servidor externo Embed si falla el directo",
+        () => playPortalVodItem(item, null, "", null, { preferredSource: "embed" })
+      ));
+    } else {
+      bar.appendChild(makeBtn(
+        "is-xuper",
+        "▶ KOVA (Tu reproductor)",
+        info.hasXuper ? "0 anuncios · Disponible" : "0 anuncios · Buscar",
+        "Reproducir en tu reproductor propio sin anuncios (KOVA)",
+        () => playPortalVodItem(item, null, "", null, { preferredSource: "xuper" })
+      ));
+      bar.appendChild(makeBtn(
+        "is-embed",
+        "▶ Embed (Respaldo)",
+        info.hasEmbed ? "Con anuncios · Disponible" : "Con anuncios · Buscar",
+        "Reproducir en servidor externo Embed (respaldo si KOVA falla)",
+        () => playPortalVodItem(item, null, "", null, { preferredSource: "embed" })
+      ));
+    }
+
+    bar.classList.remove("hidden");
+  }
+
+  async function findSourcePortalIdByTitle(item, targetSource) {
+    const queries = [item && item.name, item && item.alias]
+      .filter(Boolean)
+      .map((q) => String(q).replace(/\s*\((?:19|20)\d{2}\)\s*$/i, "").replace(/\s+[TS]\d+\s*$/i, "").trim());
+    for (const q of [...new Set(queries)]) {
+      if (!q) continue;
+      const searchRes = await callLocalXuperService("search", { value: q, pageNum: 1 }).catch(() => null);
+      const list = searchRes && Array.isArray(searchRes.items) ? searchRes.items : [];
+      const hit = list.find((x) => {
+        if (!x || !x.id) return false;
+        const isMz = /^mz_/i.test(String(x.id));
+        return targetSource === "embed" ? isMz : !isMz;
+      });
+      if (hit && hit.id) {
+        if (targetSource === "embed") item.mzPortalId = hit.id;
+        else item.magisPortalId = hit.id;
+        return hit.id;
+      }
+    }
+    return null;
+  }
+
+  async function playPortalVodItem(item, episodeContentId = null, episodeLabel = "", customSeriesId = null, options = {}) {
     if (!item) return;
     stopDetailHeroPreview();
+    const preferredSource = (options && options.preferredSource) || "auto";
+    const switchSourceBtn = document.getElementById("btn-error-switch-source");
+    if (switchSourceBtn) {
+      switchSourceBtn.classList.add("hidden");
+      switchSourceBtn.onclick = null;
+    }
 
     if (!episodeContentId && item._resumeSaved && item._resumeSaved.episodeId) {
       episodeContentId = item._resumeSaved.episodeId;
@@ -577,8 +845,14 @@
     dom.playerOverlay.classList.remove("hidden");
     dom.playerOverlay.setAttribute("aria-hidden", "false");
     dom.playerError.classList.add("hidden");
+    if (typeof window.enterMobileLandscapePlayer === "function") {
+      window.enterMobileLandscapePlayer();
+    }
 
-    let displayTitle = episodeLabel ? `${item.name} (${episodeLabel})` : item.name;
+    const cleanBaseTitle = String(item.name || "")
+      .replace(/(?:\s*[-–:|]?\s*|\s+)(?:Season|Temporada|Temp\.?|T|S)\s*0*\d{1,2}\s*$/i, "")
+      .trim() || item.name;
+    let displayTitle = episodeLabel ? `${cleanBaseTitle} (${episodeLabel})` : item.name;
     dom.osdChannelNumber.textContent = item.number || "VOD";
     dom.osdChannelTitle.textContent = displayTitle;
     dom.osdChannelGroup.innerHTML = `${escapeHtml(item.group || "Película")} • <span>XUPER VOD HD</span>`;
@@ -591,7 +865,7 @@
     setFocus("player", 0);
 
     try {
-      if (item.isAnimeFlv) {
+      if (item.isAnimeFlv && preferredSource !== "embed") {
         let epUrl = typeof episodeContentId === "string" && /^https?:\/\//i.test(episodeContentId) ? episodeContentId : "";
         if (!epUrl) {
           const activeSeason = state.detailSeasons[state.detailSelectedSeasonIdx] || state.detailSeasons[0];
@@ -636,7 +910,7 @@
           targetContentId = firstEp.id || firstEp.contentId;
           seriesContentId = activeSeason.id || item.portalId;
           episodeLabel = `T${activeSeason.seasonNumber || 1} • Ep. ${firstEp.number || 1}`;
-          displayTitle = `${item.name} (${episodeLabel})`;
+          displayTitle = `${cleanBaseTitle} (${episodeLabel})`;
           dom.osdChannelTitle.textContent = displayTitle;
         } else {
           const detailRes = await callLocalXuperService("detail", { contentId: item.portalId, title: item.name });
@@ -645,7 +919,7 @@
             targetContentId = firstEp.id || firstEp.contentId;
             seriesContentId = item.portalId;
             episodeLabel = `T1 • Ep. ${firstEp.number || 1}`;
-            displayTitle = `${item.name} (${episodeLabel})`;
+            displayTitle = `${cleanBaseTitle} (${episodeLabel})`;
             dom.osdChannelTitle.textContent = displayTitle;
           }
         }
@@ -661,62 +935,114 @@
         seasonIdx: state.detailSelectedSeasonIdx || 0,
         epIdx: foundEpIdx >= 0 ? foundEpIdx : 0,
         episodeLabel: episodeLabel || "",
-        isSeries: Boolean(item.isSeries)
+        isSeries: Boolean(item.isSeries),
+        preferredSource
       };
       const savedProg = (state.playbackProgress && (state.playbackProgress[targetContentId] || (!item.isSeries && state.playbackProgress[item.id]))) || null;
       state.pendingResumeSec = (savedProg && savedProg.timeSec > 10 && (!savedProg.durationSec || savedProg.timeSec < savedProg.durationSec - 20))
         ? savedProg.timeSec
         : 0;
 
-      // 1. En servidor local, si el título también existe en Magis (sin anuncios y reproductor nativo), probarlo primero
+      // Selección explícita o automática entre Xuper TV (reproductor propio, 0 anuncios) y Embed (respaldo externo)
       const isLocalOrigin = location.protocol === "http:" || /^(localhost|127\.0\.0\.1)$/i.test(location.hostname);
+      const portalIdStr = String(item.portalId || "");
+      const knownXuperId = item.magisPortalId || (portalIdStr && !/^mz_/i.test(portalIdStr) ? portalIdStr : "");
+      const knownEmbedId = item.mzPortalId || (/^mz_/i.test(portalIdStr) ? portalIdStr : "");
+
       let res = null;
-      if (isLocalOrigin && !episodeContentId && item.magisPortalId && !item.isSeries) {
-        const mgRes = await callLocalXuperService("resolve", { contentId: item.magisPortalId }).catch(() => null);
-        if (mgRes && mgRes.returnValue && (mgRes.proxyPath || mgRes.url) && !mgRes.isEmbed) {
-          res = mgRes;
+      let activeSourceUsed = preferredSource === "embed" ? "embed" : "xuper";
+
+      if (preferredSource === "xuper") {
+        let xuperId = (!episodeContentId && knownXuperId) ? knownXuperId : (!/^mz_/i.test(String(targetContentId || "")) ? targetContentId : "");
+        if (!xuperId) {
+          showLoading(`Buscando "${displayTitle}" en KOVA (0 anuncios)...`);
+          xuperId = await findSourcePortalIdByTitle(item, "xuper");
         }
-      }
-      if (!res) {
+        if (!xuperId) {
+          throw new Error("Este título no se encontró en KOVA (0 anuncios). Puedes usar el respaldo Embed.");
+        }
+        targetContentId = xuperId;
+        seriesContentId = customSeriesId && !/^mz_/i.test(String(customSeriesId)) ? customSeriesId : undefined;
+        showLoading(`Conectando con KOVA (Tu reproductor · 0 anuncios)...`);
         res = await callLocalXuperService("resolve", {
           contentId: targetContentId,
           seriesContentId: seriesContentId
         });
-      }
-
-      // Si el portal responde portal100008 (es un contenedor de serie cuyos episodios no se habían pedido aún)
-      if ((!res || !res.returnValue) && res && /portal100008/i.test(res.errorText || "")) {
-        const detailRes = await callLocalXuperService("detail", { contentId: item.portalId, title: item.name });
-        const firstEp = detailRes && Array.isArray(detailRes.episodes) && detailRes.episodes[0];
-        if (firstEp) {
-          item.isSeries = true;
-          targetContentId = firstEp.id || firstEp.contentId;
-          seriesContentId = item.portalId;
-          displayTitle = `${item.name} (Ep. ${firstEp.number || 1})`;
-          dom.osdChannelTitle.textContent = displayTitle;
+        if ((!res || !res.returnValue) && res && /portal100008/i.test(res.errorText || "")) {
+          const detailRes = await callLocalXuperService("detail", { contentId: targetContentId, title: item.name });
+          const firstEp = detailRes && Array.isArray(detailRes.episodes) && detailRes.episodes[0];
+          if (firstEp) {
+            item.isSeries = true;
+            targetContentId = firstEp.id || firstEp.contentId;
+            seriesContentId = xuperId;
+            displayTitle = `${item.name} (Ep. ${firstEp.number || 1})`;
+            dom.osdChannelTitle.textContent = displayTitle;
+            res = await callLocalXuperService("resolve", {
+              contentId: targetContentId,
+              seriesContentId: seriesContentId
+            });
+          }
+        }
+        if (!res || !res.returnValue || res.isEmbed || (!res.proxyPath && !res.url)) {
+          throw new Error((res && res.errorText) || "KOVA no devolvió un stream directo en este momento.");
+        }
+        activeSourceUsed = "xuper";
+      } else if (preferredSource === "embed") {
+        let embedId = (/^mz_/i.test(String(targetContentId || "")) ? targetContentId : "") || knownEmbedId;
+        if (!embedId) {
+          showLoading(`Buscando respaldo Embed para "${displayTitle}"...`);
+          embedId = await findSourcePortalIdByTitle(item, "embed");
+        }
+        if (!embedId) {
+          throw new Error("No se encontró respaldo Embed para este título.");
+        }
+        targetContentId = embedId;
+        seriesContentId = undefined;
+        showLoading(`Cargando respaldo Embed para "${displayTitle}"...`);
+        res = await callLocalXuperService("resolve", { contentId: targetContentId });
+        activeSourceUsed = "embed";
+      } else {
+        // Modo automático: probar Xuper TV (0 anuncios) primero si está disponible; si falla, caer a Embed
+        if (isLocalOrigin && !episodeContentId && knownXuperId && !item.isSeries) {
+          const mgRes = await callLocalXuperService("resolve", { contentId: knownXuperId }).catch(() => null);
+          if (mgRes && mgRes.returnValue && (mgRes.proxyPath || mgRes.url) && !mgRes.isEmbed) {
+            res = mgRes;
+            activeSourceUsed = "xuper";
+          }
+        }
+        if (!res) {
           res = await callLocalXuperService("resolve", {
             contentId: targetContentId,
             seriesContentId: seriesContentId
           });
         }
-      }
 
-      // Respaldo automático: si Magis responde portal200001 o falla en un ID antiguo, buscar el título en MovieZone
-      if ((!res || !res.returnValue) && !/^mz_/i.test(String(targetContentId || ""))) {
-        showLoading(`Buscando servidor alternativo HD para "${displayTitle}"...`);
-        const queries = [item.name, item.alias]
-          .filter(Boolean)
-          .map((q) => q.replace(/\s+[TS]\d+\s*$/i, "").trim());
-        for (const q of [...new Set(queries)]) {
-          const searchRes = await callLocalXuperService("search", { value: q, pageNum: 1 }).catch(() => null);
-          const mzHit = searchRes && Array.isArray(searchRes.items)
-            ? searchRes.items.find((x) => x && /^mz_/i.test(String(x.id || "")))
-            : null;
-          if (mzHit) {
-            targetContentId = mzHit.id;
+        // Si el portal responde portal100008 (es un contenedor de serie cuyos episodios no se habían pedido aún)
+        if ((!res || !res.returnValue) && res && /portal100008/i.test(res.errorText || "")) {
+          const detailRes = await callLocalXuperService("detail", { contentId: item.portalId, title: item.name });
+          const firstEp = detailRes && Array.isArray(detailRes.episodes) && detailRes.episodes[0];
+          if (firstEp) {
+            item.isSeries = true;
+            targetContentId = firstEp.id || firstEp.contentId;
+            seriesContentId = item.portalId;
+            displayTitle = `${item.name} (Ep. ${firstEp.number || 1})`;
+            dom.osdChannelTitle.textContent = displayTitle;
+            res = await callLocalXuperService("resolve", {
+              contentId: targetContentId,
+              seriesContentId: seriesContentId
+            });
+          }
+        }
+
+        // Respaldo automático: si Xuper/Magis falla, probar con Embed (MovieZone)
+        if ((!res || !res.returnValue) && !/^mz_/i.test(String(targetContentId || ""))) {
+          showLoading(`KOVA no respondió. Buscando respaldo Embed para "${displayTitle}"...`);
+          const mzId = knownEmbedId || await findSourcePortalIdByTitle(item, "embed");
+          if (mzId) {
+            targetContentId = mzId;
             seriesContentId = undefined;
             res = await callLocalXuperService("resolve", { contentId: targetContentId });
-            if (res && res.returnValue && (res.proxyPath || res.url)) break;
+            activeSourceUsed = "embed";
           }
         }
       }
@@ -729,6 +1055,10 @@
         state.currentChannelGlobalIndex = state.detailGlobalIndex;
         openVodEmbedPlayer(res.embedUrl, Array.isArray(res.embeds) ? res.embeds : [], displayTitle);
         return;
+      }
+
+      if (dom.osdLiveBadge) {
+        dom.osdLiveBadge.textContent = activeSourceUsed === "xuper" ? "● KOVA · 0 ADS" : "● VOD HD";
       }
 
       let streamUrl = res.proxyPath || res.url;
@@ -746,15 +1076,17 @@
           seriesContentId: seriesContentId,
           audioTrack: spanishAudioIdx
         });
-        if (smoothRes && smoothRes.returnValue && (smoothRes.proxyPath || smoothRes.url)) {
+        if (smoothRes && smoothRes.returnValue && smoothRes.isRelay && (smoothRes.proxyPath || smoothRes.url)) {
           res = smoothRes;
           streamUrl = smoothRes.proxyPath || smoothRes.url;
           if (spanishAudioIdx > 0 && streamUrl.includes("/s/")) {
             streamUrl += (streamUrl.includes("?") ? "&" : "?") + "a=" + spanishAudioIdx;
           }
-        } else if (/^https?:\/\/[^/]+:\d+\/media\/[a-f0-9]+\/stream\.ts(?:\?|$)/i.test(streamUrl)) {
-          // Respaldo: usar el manifiesto HLS virtual (.m3u8) del proxy si FFmpeg no estuviera disponible
-          streamUrl = streamUrl.replace("/stream.ts", "/stream.m3u8");
+        }
+        // Si no hay FFmpeg relay y el proxy entregó MPEG-TS crudo (/media/<tok>/stream.ts),
+        // usar el manifiesto HLS virtual (.m3u8) del proxy para que hls.js lo reproduzca en Chrome/WebView.
+        if (/\/media\/[a-f0-9]+\/stream\.ts(?:\?|$)/i.test(streamUrl)) {
+          streamUrl = streamUrl.replace(/\/stream\.ts(?=\?|$)/i, "/stream.m3u8");
           if (spanishAudioIdx > 0) {
             streamUrl += (streamUrl.includes("?") ? "&" : "?") + "a=" + spanishAudioIdx;
           }
@@ -764,7 +1096,20 @@
       state.currentChannelGlobalIndex = state.detailGlobalIndex;
       state.vodBaseUrl = streamUrl;
       state.vodStartOffsetSec = 0;
-      state.vodDurationSec = parseDurationToSeconds(res.duration || (state.detailItem && state.detailItem.duration) || 0);
+      const ctxSeason = state.detailSeasons && state.detailSeasons[state.detailSelectedSeasonIdx || 0];
+      const ctxEp = ctxSeason && Array.isArray(ctxSeason.episodes)
+        ? ctxSeason.episodes.find((ep) => String(ep.id || ep.contentId || ep.episodeUrl) === String(targetContentId))
+        : null;
+      state.vodDurationSec = parseDurationToSeconds(
+        res.duration ||
+        (ctxEp && (ctxEp.duration || ctxEp.runtime)) ||
+        (state.detailItem && (state.detailItem.duration || state.detailItem.runtime)) ||
+        (item && (item.duration || item.runtime)) ||
+        0
+      );
+      if (typeof window.probeRealVodDuration === "function") {
+        window.probeRealVodDuration(streamUrl);
+      }
 
       destroyHlsInstance();
       dom.video.pause();
@@ -776,12 +1121,31 @@
         startNativePlayback(streamUrl);
       }
     } catch (err) {
-      const sourceName = item && item.isAnimeFlv
-        ? "AnimeFLV"
-        : /^mz_/i.test(String(item && item.portalId || ""))
-          ? "MovieZone VOD"
-          : "Portal VOD";
-      if (typeof showClassifiedPlayerError === "function") {
+      const errMsg = (err && err.message) ? String(err.message) : "Error de conexión con /api/service";
+      const sourceName = preferredSource === "xuper"
+        ? "KOVA (Reproductor propio)"
+        : preferredSource === "embed"
+          ? "Embed (Respaldo externo)"
+          : item && item.isAnimeFlv
+            ? "AnimeFLV"
+            : /^mz_/i.test(String(item && item.portalId || ""))
+              ? "MovieZone VOD"
+              : "Portal VOD";
+      if (preferredSource === "xuper") {
+        showPlayerError(
+          "KOVA no está disponible en este momento",
+          "No se pudo conectar con la fuente directa sin anuncios. Puedes abrir este título ahora mismo en el respaldo Embed con un clic.",
+          `[${sourceName}] ${errMsg}`,
+          { badge: "KOVA NO DISPONIBLE", category: "source_down", hideProxyRetry: true, hideNextSignal: true }
+        );
+      } else if (preferredSource === "embed") {
+        showPlayerError(
+          "El respaldo Embed no respondió",
+          "El servidor externo no está disponible ahora. Puedes probar en KOVA (0 anuncios) o reintentar.",
+          `[${sourceName}] ${errMsg}`,
+          { badge: "EMBED NO DISPONIBLE", category: "source_down", hideProxyRetry: true, hideNextSignal: true }
+        );
+      } else if (typeof showClassifiedPlayerError === "function") {
         showClassifiedPlayerError(err, {
           source: sourceName,
           isVod: true,
@@ -790,9 +1154,22 @@
       } else {
         showPlayerError(
           "No se pudo abrir este título VOD",
-          "La fuente de este título no está disponible en este momento. Prueba con otro título o inténtalo de nuevo.",
-          `[${sourceName}] ${err && err.message ? err.message : "Error de conexión con /api/service"}`
+          "La fuente seleccionada no está disponible en este momento. Puedes probar con la fuente alternativa.",
+          `[${sourceName}] ${errMsg}`,
+          { hideProxyRetry: true, hideNextSignal: true }
         );
+      }
+      if (switchSourceBtn && item && item.isVod) {
+        const altSource = preferredSource === "embed" ? "xuper" : "embed";
+        switchSourceBtn.textContent = altSource === "embed"
+          ? "▶ Probar en Embed (Respaldo)"
+          : "▶ Probar en KOVA (0 anuncios)";
+        switchSourceBtn.classList.toggle("is-embed-fallback", altSource === "embed");
+        switchSourceBtn.classList.remove("hidden");
+        switchSourceBtn.onclick = (ev) => {
+          if (ev) ev.stopPropagation();
+          playPortalVodItem(item, episodeContentId, episodeLabel, customSeriesId, { preferredSource: altSource });
+        };
       }
     }
   }

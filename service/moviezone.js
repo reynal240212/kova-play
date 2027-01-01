@@ -171,6 +171,100 @@ var fetchText = function (targetUrl, headers, cb) {
   }
 };
 
+/* v3.1.119 — vimeos.net pasó a una entrega en dos pasos: el primer GET
+   devuelve una página de challenge con un formulario oculto
+   (pg_challenge, pg_credential, pg_retry_ticket) y el player real solo llega
+   al enviarlo por POST. fetchText no puede hacer eso, así que se añade este
+   POST de formulario con la misma resolución DoH y el mismo control de
+   tiempo y redirecciones. */
+var fetchPost = function (targetUrl, headers, formBody, cb) {
+  var parsed = url.parse(targetUrl);
+  var isHttps = "https:" === parsed.protocol;
+  var mod = isHttps ? https : http;
+  var bodyBuf = Buffer.from(String(formBody || ""), "utf8");
+
+  var doReq = function (reqOpts) {
+    var req;
+    try {
+      req = mod.request(reqOpts, function (res) {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          var redirectUrl = url.resolve(targetUrl, res.headers.location);
+          /* 307/308 conservan el método; 301/302/303 vuelven a GET. */
+          if (307 === res.statusCode || 308 === res.statusCode) {
+            return fetchPost(redirectUrl, headers, formBody, cb);
+          }
+          return fetchText(redirectUrl, headers, cb);
+        }
+        var chunks = [];
+        res.on("data", function (c) {
+          chunks.push(c);
+        });
+        res.on("error", function (err) {
+          cb(err);
+        });
+        res.on("end", function () {
+          cb(null, res.statusCode, Buffer.concat(chunks).toString("utf8"));
+        });
+      });
+    } catch (e) {
+      return cb(e);
+    }
+
+    req.on("error", function (e) {
+      cb(e);
+    });
+    req.setTimeout(12000, function () {
+      try {
+        req.abort();
+      } catch (e) {}
+      cb(new Error("timeout en " + targetUrl));
+    });
+    req.write(bodyBuf);
+    req.end();
+  };
+
+  var defaultHeaders = {
+    "User-Agent": USER_AGENT,
+    "Accept": "text/html,application/json,*/*",
+    "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Content-Length": bodyBuf.length
+  };
+  var k;
+  if (headers) {
+    for (k in headers) {
+      if (Object.prototype.hasOwnProperty.call(headers, k)) {
+        defaultHeaders[k] = headers[k];
+      }
+    }
+  }
+  defaultHeaders["Content-Length"] = bodyBuf.length;
+
+  var baseOpts = {
+    protocol: parsed.protocol,
+    hostname: parsed.hostname,
+    port: parsed.port || (isHttps ? 443 : 80),
+    path: parsed.path,
+    method: "POST",
+    headers: defaultHeaders,
+    rejectUnauthorized: false
+  };
+
+  if (dnsx && "function" == typeof dnsx.prepare) {
+    dnsx.prepare(baseOpts, function (err, preparedOpts) {
+      if (err || !preparedOpts) {
+        doReq(baseOpts);
+      } else {
+        preparedOpts.rejectUnauthorized = false;
+        doReq(preparedOpts);
+      }
+    });
+  } else {
+    doReq(baseOpts);
+  }
+};
+
 var fetchJson = function (targetUrl, headers, cb) {
   fetchText(targetUrl, headers, function (err, code, body) {
     if (err) return cb(err);
@@ -214,6 +308,96 @@ var extractSubtitles = function (code) {
     });
   }
   return subs.slice(0, 10);
+};
+
+var decodeEntities = function (str) {
+  return String(str || "")
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+};
+
+/* Campos ocultos del formulario de challenge de vimeos.net. */
+var parseHiddenInputs = function (html) {
+  var fields = [];
+  if (!html) return fields;
+  var re = /<input\b([^>]*)>/gi;
+  var m, attrs, nameM, valM;
+  while ((m = re.exec(html)) !== null) {
+    attrs = m[1] || "";
+    nameM = /name=["']([^"']+)["']/i.exec(attrs);
+    if (!nameM) continue;
+    valM = /value=["']([^"']*)["']/i.exec(attrs);
+    fields.push({ name: nameM[1], value: valM ? decodeEntities(valM[1]) : "" });
+  }
+  return fields;
+};
+
+var encodeForm = function (fields) {
+  var out = [];
+  var i;
+  for (i = 0; i < fields.length; i++) {
+    out.push(encodeURIComponent(fields[i].name) + "=" + encodeURIComponent(fields[i].value));
+  }
+  return out.join("&");
+};
+
+var hasChallenge = function (fields) {
+  var i;
+  for (i = 0; i < fields.length; i++) {
+    if ("pg_challenge" === fields[i].name) return true;
+  }
+  return false;
+};
+
+/* El player nuevo entrega la autorización así:
+     XVSPlaybackGuard.create({"url":"https://s1.vimeos.net/.../master.m3u8?...",
+                              "credential":"<64 hex>"});
+   El credential viaja en el header X-XVS-Playback tanto en el manifiesto como
+   en cada segmento; el proxy ya reenvía los headers del token a los hijos. */
+var extractPlaybackGrant = function (html) {
+  if (!html) return null;
+  var start = html.indexOf("XVSPlaybackGuard.create(");
+  if (start === -1) return null;
+  var open = html.indexOf("{", start);
+  if (open === -1) return null;
+  var depth = 0;
+  var i, ch, end = -1;
+  for (i = open; i < html.length && i < open + 8192; i++) {
+    ch = html.charAt(i);
+    if ("{" === ch) {
+      depth++;
+    } else if ("}" === ch) {
+      depth--;
+      if (0 === depth) {
+        end = i;
+        break;
+      }
+    }
+  }
+  if (end === -1) return null;
+  var obj = null;
+  try {
+    obj = JSON.parse(decodeEntities(html.slice(open, end + 1)));
+  } catch (e) {
+    return null;
+  }
+  if (!obj || !obj.url || !/^https?:\/\//i.test(String(obj.url))) return null;
+  if (!/^[0-9a-f]{64}$/.test(String(obj.credential || ""))) return null;
+  return obj;
+};
+
+var formActionOf = function (html, baseUrl) {
+  if (!html) return baseUrl;
+  var m = /<form\b[^>]*\baction=["']([^"']+)["']/i.exec(html);
+  if (!m || !m[1]) return baseUrl;
+  try {
+    return url.resolve(baseUrl, decodeEntities(m[1]));
+  } catch (e) {
+    return baseUrl;
+  }
 };
 
 var resolveImageUrl = function (img) {
@@ -378,7 +562,7 @@ var home = function (root, pageNum, cb) {
   });
 };
 
-var search = function (query, pageNum, cb) {
+var search = function (query, pageNum, cb, _isRetry) {
   var q = String(query || "").trim();
   if (!q) return cb(null, { items: [] });
   var page = Math.max(1, parseInt(pageNum, 10) || 1);
@@ -414,6 +598,17 @@ var search = function (query, pageNum, cb) {
         if (item) items.push(item);
       }
     }
+    if (items.length === 0 && !_isRetry) {
+      var stripped = q.replace(/^(?:el|la|los|las|un|una|unos|unas|the|a|an)\s+/i, "").trim();
+      if (stripped && stripped.length >= 3 && stripped.toLowerCase() !== q.toLowerCase()) {
+        return search(stripped, page, function (retryErr, retryRes) {
+          if (!retryErr && retryRes && Array.isArray(retryRes.items) && retryRes.items.length > 0) {
+            setCache(cacheKey, retryRes.items);
+          }
+          cb(retryErr, retryRes);
+        }, true);
+      }
+    }
     setCache(cacheKey, items);
     cb(null, { items: items, total: items.length, cached: false });
   };
@@ -436,27 +631,42 @@ var parseId = function (idStr) {
   return { type: type, id: id };
 };
 
-var detail = function (contentId, cb) {
+var detail = function (contentId, seasonNum, cb) {
+  if ("function" === typeof seasonNum) {
+    cb = seasonNum;
+    seasonNum = 1;
+  }
+  var activeSeason = Math.max(1, parseInt(seasonNum, 10) || 1);
   var parsed = parseId(contentId);
   var postId = parsed.id;
   var postType = parsed.type;
   var isSeries = "tvshows" === postType || "animes" === postType || "novels" === postType || "ep" === postType;
 
   if (isSeries) {
-    var epUrl = BASE_API + "/single/episodes/list?_id=" + encodeURIComponent(postId) + "&season=1&page=1&postsPerPage=100";
+    var epUrl = BASE_API + "/single/episodes/list?_id=" + encodeURIComponent(postId) + "&season=" + encodeURIComponent(String(activeSeason)) + "&page=1&postsPerPage=100";
     fetchJson(epUrl, {}, function (err, res) {
       var episodes = [];
       var seasons = [];
       var data = res && res.data;
       var posts = (data && Array.isArray(data.posts)) ? data.posts : [];
-      var rawSeasons = (data && Array.isArray(data.seasons)) ? data.seasons : [1];
+      var rawSeasons = (data && Array.isArray(data.seasons)) ? data.seasons : [activeSeason];
 
       var sIdx;
       for (sIdx = 0; sIdx < rawSeasons.length; sIdx++) {
         var sn = parseInt(rawSeasons[sIdx], 10);
-        if (!isNaN(sn)) seasons.push(sn);
+        if (!isNaN(sn) && seasons.indexOf(sn) === -1) seasons.push(sn);
       }
-      if (0 === seasons.length) seasons.push(1);
+      if (0 === seasons.length) seasons.push(activeSeason);
+      seasons.sort(function (a, b) { return a - b; });
+
+      var seasonObjects = seasons.map(function (sn) {
+        return {
+          id: contentId,
+          number: sn,
+          seasonNumber: sn,
+          title: "Temporada " + sn
+        };
+      });
 
       var epIdx;
       for (epIdx = 0; epIdx < posts.length; epIdx++) {
@@ -472,9 +682,12 @@ var detail = function (contentId, cb) {
             title: ep.title || ("Episodio " + epNum),
             name: ep.title || ("Episodio " + epNum),
             number: epNum,
+            seasonNumber: activeSeason,
             duration: ep.runtime ? String(ep.runtime) + " min" : "",
             quality: "HD",
             picture: epStill,
+            poster: epStill,
+            backdrop: epStill,
             seriesId: contentId
           });
         }
@@ -488,12 +701,13 @@ var detail = function (contentId, cb) {
         type: "teleplay",
         category: "series",
         episodes: episodes,
-        seasons: seasons,
+        seasons: seasonObjects,
+        seasonNumber: activeSeason,
         source: "moviezone",
         portal: false
       };
 
-      cb(null, { item: item, episodes: episodes, seasons: seasons });
+      cb(null, { item: item, episodes: episodes, seasons: seasonObjects, seasonNumber: activeSeason });
     });
   } else {
     var itemMovie = {
@@ -577,27 +791,53 @@ var resolve = function (contentId, seriesContentId, opts, cb) {
         var targetEmbed = validEmbeds[idx];
         var embedUrl = targetEmbed.url || "";
 
+        var vimeosResult = function (streamUrl, credential) {
+          var hdrs = {
+            "Referer": "https://vimeos.net/",
+            "User-Agent": USER_AGENT
+          };
+          if (credential) hdrs["X-XVS-Playback"] = credential;
+          return {
+            url: streamUrl,
+            mime: "application/vnd.apple.mpegurl",
+            headers: hdrs,
+            subtitles: [],
+            duration: 0,
+            isHls: true,
+            source: "moviezone"
+          };
+        };
+
         var handleVimeos = function (vUrl) {
           fetchText(vUrl, { "Referer": "https://lamovie.org/" }, function (err, code, html) {
             if (err || !html) return processEmbed(idx + 1);
+
+            /* v3.1.119 — Entrega nueva de vimeos.net: challenge + POST. */
+            var fields = parseHiddenInputs(html);
+            if (hasChallenge(fields)) {
+              var postUrl = formActionOf(html, vUrl);
+              return fetchPost(postUrl, {
+                "Referer": "https://lamovie.org/",
+                "Origin": "https://vimeos.net"
+              }, encodeForm(fields), function (pErr, pCode, pBody) {
+                if (!pErr && pBody) {
+                  var grant = extractPlaybackGrant(pBody);
+                  if (grant) return cb(null, vimeosResult(grant.url, grant.credential));
+                }
+                console.warn("[moviezone] challenge sin autorización (" + (pErr ? pErr.message : "HTTP " + pCode) + ") en " + vUrl);
+                processEmbed(idx + 1);
+              });
+            }
+
+            /* Camino anterior (player con JavaScript empaquetado). */
             var unpacked = unpackDeanEdwards(html);
             if (!unpacked) return processEmbed(idx + 1);
             var m3u8Match = unpacked.match(/file:\s*["'](https?:\/\/[^"']+\.m3u8[^"']*)["']/);
             if (m3u8Match && m3u8Match[1]) {
-              var m3u8Url = m3u8Match[1];
               var subs = extractSubtitles(unpacked);
-              return cb(null, {
-                url: m3u8Url,
-                mime: "application/vnd.apple.mpegurl",
-                headers: {
-                  "Referer": "https://vimeos.net/",
-                  "User-Agent": USER_AGENT
-                },
-                subtitles: subs,
-                duration: 0,
-                isHls: true,
-                source: "moviezone"
-              });
+              var legacy = vimeosResult(m3u8Match[1], "");
+              legacy.subtitles = subs;
+              return cb(null, legacy);
             }
             processEmbed(idx + 1);
           });

@@ -29,9 +29,9 @@ import java.net.URL;
 @CapacitorPlugin(name = "XuperUpdater")
 public class XuperUpdaterPlugin extends Plugin {
     private static final String RELEASE_API =
-        "https://api.github.com/repos/reynal240212/xuper-tv-pro/releases/latest";
+        "https://api.github.com/repos/reynal240212/kova-play/releases/latest";
     private static final String DOWNLOAD_PREFIX =
-        "https://github.com/reynal240212/xuper-tv-pro/releases/download/";
+        "https://github.com/reynal240212/kova-play/releases/download/";
     private static final String PREFS = "xuper_app_updater";
     private static final String DOWNLOAD_ID_KEY = "download_id";
 
@@ -57,7 +57,7 @@ public class XuperUpdaterPlugin extends Plugin {
                 connection.setConnectTimeout(12000);
                 connection.setReadTimeout(12000);
                 connection.setRequestProperty("Accept", "application/vnd.github+json");
-                connection.setRequestProperty("User-Agent", "Xuper-TV-Pro-Updater");
+                connection.setRequestProperty("User-Agent", "KOVA-PLAY-Updater");
                 connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
                 int status = connection.getResponseCode();
                 if (status < 200 || status >= 300) {
@@ -125,7 +125,7 @@ public class XuperUpdaterPlugin extends Plugin {
             request.setAllowedOverMetered(true);
             request.setAllowedOverRoaming(false);
             request.setDestinationInExternalFilesDir(
-                getContext(), Environment.DIRECTORY_DOWNLOADS, "xuper-tv-pro-update.apk");
+                getContext(), Environment.DIRECTORY_DOWNLOADS, "kova-play-update.apk");
 
             long downloadId = manager.enqueue(request);
             getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()

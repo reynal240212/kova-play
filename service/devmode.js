@@ -2,8 +2,10 @@
 
 var fs = require("fs"),
   https = require("https"),
+  urlmod = require("url"),
   crypto = require("crypto"),
-  querystring = require("querystring");
+  querystring = require("querystring"),
+  dnsx = require("./dnsx");
 
 var DEVMODE_FILE = "/var/luna/preferences/devmode_enabled";
 var API_BASE = "https://lg.pirate.vodka";
@@ -16,16 +18,53 @@ var devModeState = {
   token: "",
   keyHash: "",
   lastCheck: 0,
+  lastAttempt: 0,
   message: "Modo desarrollador no detectado",
   error: ""
+};
+
+/* La renovación depende de lg.pirate.vodka (servicio de terceros). Se
+   mantiene rejectUnauthorized:false por compatibilidad con el almacén de
+   certificados de webOS 1/2/3; si ese servicio falla o cambia, el token no
+   se renueva y pueden desinstalarse las apps de Modo Dev. */
+var RETRY_FAILED_MS = 30 * 60 * 1000;
+var retryTimer = null;
+var clearRetry = function () {
+  if (retryTimer) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+};
+var scheduleRetry = function () {
+  if (retryTimer) return;
+  retryTimer = setTimeout(function () {
+    retryTimer = null;
+    checkAndRenew();
+  }, RETRY_FAILED_MS);
 };
 
 var postForm = function (path, dataObj, cb) {
   var data = querystring.stringify(dataObj || {});
   var fullUrl = API_BASE + path;
   var req;
+  var finished = false;
+  var finish = function (err, code, res) {
+    if (finished) return;
+    finished = true;
+    /* Las versiones nuevas de Node informan el fallo de conexión con message
+       vacío y el motivo solo en code. */
+    if (err && !err.message)
+      err = new Error(err.code || "sin conexión con el servidor");
+    cb(err, code, res);
+  };
 
+  var pu = urlmod.parse(fullUrl);
   var opts = {
+    protocol: "https:",
+    preferDoh: true,
+    hostname: pu.hostname,
+    port: pu.port || 443,
+    path: pu.path || "/",
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -38,43 +77,51 @@ var postForm = function (path, dataObj, cb) {
     rejectUnauthorized: false
   };
 
-  try {
-    req = https.request(fullUrl, opts, function (res) {
-      var chunks = [];
-      res.on("data", function (c) {
-        chunks.push(c);
-      });
-      res.on("error", function (e) {
-        cb(e);
-      });
-      res.on("end", function () {
-        var body = Buffer.concat(chunks).toString("utf8");
-        var parsed = null;
-        try {
-          parsed = JSON.parse(body);
-        } catch (pe) {
-          return cb(new Error("Respuesta no JSON del servidor de renovación (HTTP " + res.statusCode + ")"));
-        }
-        cb(null, res.statusCode, parsed);
-      });
-    });
-  } catch (err) {
-    return cb(err);
-  }
-
-  req.on("error", function (e) {
-    cb(e);
-  });
-
-  req.setTimeout(12000, function () {
+  var send = function (target) {
     try {
-      req.abort();
-    } catch (e) {}
-    cb(new Error("Timeout en servidor de renovación"));
-  });
+      req = https.request(target, function (res) {
+        var chunks = [];
+        res.on("data", function (c) {
+          chunks.push(c);
+        });
+        res.on("error", function (e) {
+          finish(e);
+        });
+        res.on("end", function () {
+          var body = Buffer.concat(chunks).toString("utf8");
+          var parsed = null;
+          try {
+            parsed = JSON.parse(body);
+          } catch (pe) {
+            return finish(new Error("Respuesta no JSON del servidor de renovación (HTTP " + res.statusCode + ")"));
+          }
+          finish(null, res.statusCode, parsed);
+        });
+      });
+    } catch (err) {
+      return finish(err);
+    }
 
-  req.write(data);
-  req.end();
+    req.on("error", function (e) {
+      finish(e);
+    });
+
+    req.setTimeout(12000, function () {
+      try {
+        req.abort();
+      } catch (e) {}
+      finish(new Error("Timeout en servidor de renovación"));
+    });
+
+    req.write(data);
+    req.end();
+  };
+
+  /* Igual que el resto de la app: el DNS del operador puede no resolver o
+     desviar este servidor. Si el DNS seguro falla, se usa el del sistema. */
+  dnsx.prepare(opts, function (err, prepared) {
+    send(err || !prepared ? opts : prepared);
+  });
 };
 
 var readDevToken = function () {
@@ -95,10 +142,27 @@ var readDevToken = function () {
   return null;
 };
 
+var publicStatus = function () {
+  if (!devModeState.token) {
+    readDevToken();
+  }
+  return {
+    enabled: devModeState.enabled,
+    registered: devModeState.registered,
+    checking: devModeState.checking,
+    message: devModeState.message,
+    lastCheck: devModeState.lastCheck,
+    lastAttempt: devModeState.lastAttempt,
+    error: devModeState.error
+  };
+};
+
 var registerToken = function (token, cb) {
   postForm("", { key: token, action: "add" }, function (err, code, res) {
+    devModeState.lastCheck = Date.now();
     if (err) {
       devModeState.error = err.message;
+      devModeState.message = "Error de registro: " + err.message;
       return cb(err);
     }
     if (code >= 200 && code < 300) {
@@ -106,29 +170,41 @@ var registerToken = function (token, cb) {
       devModeState.message = "Renovación automática de Modo Dev activa (24/7)";
       devModeState.error = "";
       console.log("[devmode] Token registrado exitosamente en lg.pirate.vodka");
-      return cb(null, devModeState);
+      return cb(null, publicStatus());
     }
     var errText = (res && res.error) || ("HTTP " + code);
     devModeState.error = errText;
+    devModeState.message = "Error de registro: " + errText;
+    console.error("[devmode] No se pudo registrar el token: " + errText);
     cb(new Error("Error al registrar: " + errText));
   });
 };
 
 var checkAndRenew = function (cb) {
   cb = cb || function () {};
+  if (devModeState.checking) return cb(null, publicStatus());
   var token = readDevToken();
   if (!token) {
+    clearRetry();
+    devModeState.registered = false;
+    devModeState.error = "";
     devModeState.message = "Modo desarrollador no activo en esta TV";
-    return cb(null, devModeState);
+    return cb(null, publicStatus());
   }
 
   devModeState.checking = true;
+  devModeState.lastAttempt = Date.now();
+  devModeState.error = "";
+  devModeState.message = "Comprobando registro de renovación…";
   postForm("/api/key-status", { key_hash: devModeState.keyHash }, function (err, code, res) {
     devModeState.checking = false;
     devModeState.lastCheck = Date.now();
 
     if (err) {
       devModeState.error = err.message;
+      devModeState.message = "Error de renovación: " + err.message;
+      console.error("[devmode] Fallo al consultar estado: " + err.message);
+      scheduleRetry();
       return cb(err);
     }
 
@@ -136,12 +212,17 @@ var checkAndRenew = function (cb) {
       devModeState.registered = true;
       devModeState.message = "Renovación automática de Modo Dev activa (24/7)";
       devModeState.error = "";
+      clearRetry();
       console.log("[devmode] Token ya se encuentra registrado y activo para renovación");
-      return cb(null, devModeState);
+      return cb(null, publicStatus());
     }
 
     console.log("[devmode] Token no registrado aún, enviando registro...");
-    registerToken(token, cb);
+    registerToken(token, function (regErr, st) {
+      if (regErr) scheduleRetry();
+      else clearRetry();
+      cb(regErr, st);
+    });
   });
 };
 
@@ -155,7 +236,7 @@ var init = function () {
     });
   }, 10000);
 
-  // Verificación periódica cada 12 horas
+  // Verificación periódica cada 12 horas (los fallos reintentan a los 30 min)
   setInterval(function () {
     checkAndRenew();
   }, 12 * 3600 * 1000);
@@ -164,17 +245,5 @@ var init = function () {
 module.exports = {
   init: init,
   checkAndRenew: checkAndRenew,
-  status: function () {
-    if (!devModeState.token) {
-      readDevToken();
-    }
-    return {
-      enabled: devModeState.enabled,
-      registered: devModeState.registered,
-      checking: devModeState.checking,
-      message: devModeState.message,
-      lastCheck: devModeState.lastCheck,
-      error: devModeState.error
-    };
-  }
+  status: publicStatus
 };

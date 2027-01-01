@@ -6,6 +6,7 @@ import android.graphics.Color;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -14,6 +15,24 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(XuperUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         updateSystemBars();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().evaluateJavascript(
+                        "(function(){ return (typeof window.__kovaHandleAndroidBack === 'function' && window.__kovaHandleAndroidBack()) ? '1' : '0'; })()",
+                        value -> {
+                            if (!"\"1\"".equals(value) && !"1".equals(value)) {
+                                moveTaskToBack(true);
+                            }
+                        }
+                    );
+                } else {
+                    moveTaskToBack(true);
+                }
+            }
+        });
     }
 
     @Override

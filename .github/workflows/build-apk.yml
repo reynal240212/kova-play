@@ -64,7 +64,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: xuper-tv-pro-android-tv-apk
+          name: kova-play-android-tv-apk
           path: android/app/build/outputs/apk/release/app-release.apk
 
       - name: Publish APK release
@@ -73,5 +73,5 @@ jobs:
         run: |
           VERSION="1.0.${{ github.run_number }}"
           gh release create "v${VERSION}" android/app/build/outputs/apk/release/app-release.apk \
-            --title "Xuper TV Pro Android TV ${VERSION}" \
-            --notes "## Xuper TV Pro\n\nAplicación multimedia independiente para Android TV y dispositivos móviles.\n\n- Acceso a canales, películas, series y programación deportiva.\n- Interfaz adaptable para televisión, móvil y escritorio.\n- Búsqueda, favoritos e historial de reproducción.\n- Reproductor integrado para las fuentes disponibles.\n\nLa disponibilidad de cada contenido depende de la fuente configurada por el usuario."
+            --title "KOVA PLAY Android TV ${VERSION}" \
+            --notes "## KOVA PLAY\n\nAplicación multimedia independiente para Android TV y dispositivos móviles.\n\n- Acceso a canales, películas, series y programación deportiva.\n- Interfaz adaptable para televisión, móvil y escritorio.\n- Búsqueda, favoritos e historial de reproducción.\n- Reproductor integrado para las fuentes disponibles.\n\nLa disponibilidad de cada contenido depende de la fuente configurada por el usuario."

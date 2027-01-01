@@ -1,372 +1,391 @@
-/*
- * DNS-over-HTTPS resolver for the webOS service.
- *
- * WHY
- * ---
- * In some countries (Chile, for example) the carriers block the catalogue and
- * CDN hostnames by poisoning the DNS answer: the TV asks its router, the ISP
- * returns a dead IP, and every request fails even though the servers are up.
- * The portal hostnames rotate (Hydra style), but a poisoned resolver never
- * sees the fresh addresses.
- *
- * DoH asks Cloudflare/Google for the same A record over HTTPS to a well known
- * IP, so the ISP's DNS never participates.  The rest of the service keeps using
- * the hostname for TLS SNI and the HTTP Host header; only the address used for
- * the TCP connection changes.
- *
- * ES5 on purpose: webOS 4 ships an old Node.js inside its services.
- */
-'use strict';
-
-var dns = require('dns');
-var https = require('https');
-var net = require('net');
-
-/* webOS 3 ships Node.js 0.12 where default maxSockets is 5.
-   Allowing 32 parallel sockets ensures our multi-DoH pool races without queueing. */
+"use strict";
+var dns = require("dns"),
+  https = require("https"),
+  net = require("net");
 try {
-  if (https.globalAgent) { https.globalAgent.maxSockets = 32; }
-} catch (eAgent) { /* ignore */ }
-
-var CACHE_MS = 10 * 60 * 1000;
-var SYSTEM_CACHE_MS = 60 * 1000;
-var DOH_TIMEOUT = 5000;
-var PROBE_TIMEOUT = 4000;
-
-/* Resolvers are addressed by IP so reaching them never depends on the DNS we
-   are trying to bypass.  SNI/Host carry the real certificate name.
-   Multiple independent global providers (Cloudflare, Google, AdGuard, AliDNS,
-   DNS.SB, NextDNS) prevent regional or ISP-level blocks on any single provider. */
-var PROVIDERS = [
-  // Cloudflare Anycast
-  { ip: '1.1.1.1', sni: 'cloudflare-dns.com', path: '/dns-query' },
-  { ip: '1.0.0.1', sni: 'cloudflare-dns.com', path: '/dns-query' },
-  { ip: '1.1.1.2', sni: 'security.cloudflare-dns.com', path: '/dns-query' },
-  { ip: '1.0.0.2', sni: 'security.cloudflare-dns.com', path: '/dns-query' },
-
-  // Google Public DNS Anycast
-  { ip: '8.8.8.8', sni: 'dns.google', path: '/resolve' },
-  { ip: '8.8.4.4', sni: 'dns.google', path: '/resolve' },
-
-  // AdGuard DNS (standard & unfiltered)
-  { ip: '94.140.14.14', sni: 'dns.adguard-dns.com', path: '/resolve' },
-  { ip: '94.140.15.15', sni: 'dns.adguard-dns.com', path: '/resolve' },
-  { ip: '94.140.14.140', sni: 'unfiltered.adguard-dns.com', path: '/resolve' },
-  { ip: '94.140.14.141', sni: 'unfiltered.adguard-dns.com', path: '/resolve' },
-
-  // AliDNS / Alibaba Cloud Anycast (independent Asian/global infrastructure)
-  { ip: '223.5.5.5', sni: 'dns.alidns.com', path: '/resolve' },
-  { ip: '223.6.6.6', sni: 'dns.alidns.com', path: '/resolve' },
-
-  // DNS.SB Anycast (independent European/global privacy infrastructure)
-  { ip: '185.222.222.222', sni: 'doh.dns.sb', path: '/dns-query' },
-  { ip: '45.11.45.11', sni: 'doh.dns.sb', path: '/dns-query' },
-
-  // NextDNS Anycast
-  { ip: '45.90.28.0', sni: 'dns.nextdns.io', path: '/dns-query' },
-  { ip: '45.90.30.0', sni: 'dns.nextdns.io', path: '/dns-query' }
-];
-
-var cache = {};        // host -> { ips:[], at, ttl, source }
-var dialIndex = {};    // host -> round robin cursor
-var mode = 'auto';     // 'auto' | 'doh' | 'system'
-
-function now() { return Date.now(); }
-
-function isIpv4(host) {
-  return /^\d{1,3}(\.\d{1,3}){3}$/.test(String(host || ''));
+  https.globalAgent && (https.globalAgent.maxSockets = 32);
+} catch (e) {}
+var CACHE_MS = 6e5,
+  SYSTEM_CACHE_MS = 6e4,
+  DOH_TIMEOUT = 5e3,
+  PROBE_TIMEOUT = 4e3,
+  PROVIDERS = [
+    { ip: "1.1.1.1", sni: "cloudflare-dns.com", path: "/dns-query" },
+    { ip: "1.0.0.1", sni: "cloudflare-dns.com", path: "/dns-query" },
+    { ip: "1.1.1.2", sni: "security.cloudflare-dns.com", path: "/dns-query" },
+    { ip: "1.0.0.2", sni: "security.cloudflare-dns.com", path: "/dns-query" },
+    { ip: "8.8.8.8", sni: "dns.google", path: "/resolve" },
+    { ip: "8.8.4.4", sni: "dns.google", path: "/resolve" },
+    { ip: "94.140.14.14", sni: "dns.adguard-dns.com", path: "/resolve" },
+    { ip: "94.140.15.15", sni: "dns.adguard-dns.com", path: "/resolve" },
+    {
+      ip: "94.140.14.140",
+      sni: "unfiltered.adguard-dns.com",
+      path: "/resolve",
+    },
+    {
+      ip: "94.140.14.141",
+      sni: "unfiltered.adguard-dns.com",
+      path: "/resolve",
+    },
+    { ip: "223.5.5.5", sni: "dns.alidns.com", path: "/resolve" },
+    { ip: "223.6.6.6", sni: "dns.alidns.com", path: "/resolve" },
+    { ip: "185.222.222.222", sni: "doh.dns.sb", path: "/dns-query" },
+    { ip: "45.11.45.11", sni: "doh.dns.sb", path: "/dns-query" },
+    { ip: "45.90.28.0", sni: "dns.nextdns.io", path: "/dns-query" },
+    { ip: "45.90.30.0", sni: "dns.nextdns.io", path: "/dns-query" },
+    /* Respaldo adicional: algunos operadores bloquean de noche las IP anycast
+       mas conocidas (1.1.1.1, 8.8.8.8). Estos proveedores de otras redes
+       mantienen el rescate cuando eso pasa. */
+    { ip: "193.110.81.0", sni: "dns0.eu", path: "/dns-query" },
+    { ip: "185.253.5.0", sni: "dns0.eu", path: "/dns-query" },
+    { ip: "76.76.2.0", sni: "freedns.controld.com", path: "/p0/dns-query" },
+    { ip: "116.202.176.26", sni: "doh.libredns.gr", path: "/dns-query" },
+  ],
+  STATIC_BOOTSTRAP = {
+    "mptec.dhkrxuzcy.com": ["104.21.83.57", "172.67.214.241"],
+    "ftmrmy.jdfey0cd.com": ["104.21.77.97", "172.67.206.119"],
+    "fuxok.nguvmqhpk.com": ["104.21.1.145", "172.67.129.108"],
+    "eajmnp.hcgv1dt8.com": ["172.67.215.237", "104.21.16.208"],
+    "hinumz.a878kkoyc.com": ["172.67.140.134", "104.21.94.218"],
+    "krdwvd.swcaw7qx.com": ["172.67.139.240", "104.21.65.29"],
+    "osuhk.m3x8o50te.com": ["172.67.164.28", "104.21.65.148"],
+    "oogoy.f30c96w8.com": ["104.21.36.120", "172.67.193.253"]
+  },
+  cache = {},
+  dialIndex = {},
+  mode = "auto";
+function now() {
+  return Date.now();
 }
-
-function uniq(list) {
-  var out = [];
-  for (var i = 0; i < list.length; i++) {
-    if (list[i] && out.indexOf(list[i]) === -1) { out.push(list[i]); }
+function isIpv4(e) {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(String(e || ""));
+}
+function uniq(e) {
+  for (var n = [], r = 0; r < e.length; r++)
+    e[r] && -1 === n.indexOf(e[r]) && n.push(e[r]);
+  return n;
+}
+function keep(e, n, r, t) {
+  return (
+    (cache[e] = { ips: uniq(n), at: now(), ttl: t || CACHE_MS, source: r }),
+    cache[e]
+  );
+}
+function cached(e) {
+  var n = cache[e];
+  return n ? (now() - n.at > n.ttl ? null : n) : null;
+}
+function dohQuery(e, n, r) {
+  var t = n.path + "?name=" + encodeURIComponent(e) + "&type=A",
+    o = !1,
+    s = now();
+  function i(e, n) {
+    o || ((o = !0), r(e, n || [], now() - s));
   }
-  return out;
-}
-
-function keep(host, ips, source, ttl) {
-  cache[host] = {
-    ips: uniq(ips),
-    at: now(),
-    ttl: ttl || CACHE_MS,
-    source: source
-  };
-  return cache[host];
-}
-
-function cached(host) {
-  var hit = cache[host];
-  if (!hit) { return null; }
-  if (now() - hit.at > hit.ttl) { return null; }
-  return hit;
-}
-
-/* --------------------------------------------------------------- transports */
-function dohQuery(host, provider, done) {
-  var path = provider.path + '?name=' + encodeURIComponent(host) + '&type=A';
-  var finished = false;
-  var t0 = now();
-
-  function finish(err, ips) {
-    if (finished) { return; }
-    finished = true;
-    done(err, ips || [], now() - t0);
-  }
-
-  var req = https.request({
-    hostname: provider.ip,
-    servername: provider.sni,
-    rejectUnauthorized: false,
-    path: path,
-    method: 'GET',
-    headers: {
-      accept: 'application/dns-json',
-      host: provider.sni,
-      'User-Agent': 'XuperTV/webOS'
+  var a = https.request(
+    {
+      hostname: n.ip,
+      servername: n.sni,
+      rejectUnauthorized: !1,
+      path: t,
+      method: "GET",
+      headers: {
+        accept: "application/dns-json",
+        host: n.sni,
+        "User-Agent": "XuperTV/webOS",
+      },
+    },
+    function (e) {
+      var r = [];
+      (e.on("data", function (e) {
+        r.push(e);
+      }),
+        e.on("end", function () {
+          if (200 !== e.statusCode) {
+            var se = new Error("DoH " + n.ip + ": HTTP " + e.statusCode);
+            /* 4xx (salvo 429) significa que el proveedor contestó: el nombre
+               no existe ahí, pero el proveedor está sano. No se castiga. */
+            se.soft =
+              e.statusCode >= 400 && e.statusCode < 500 && 429 !== e.statusCode;
+            return i(se);
+          }
+          var t;
+          try {
+            t = JSON.parse(Buffer.concat(r).toString("utf8"));
+          } catch (e) {
+            return i(new Error("DoH " + n.ip + ": respuesta no JSON"));
+          }
+          for (var o = (t && t.Answer) || [], s = [], a = 0; a < o.length; a++)
+            o[a] && 1 === o[a].type && isIpv4(o[a].data) && s.push(o[a].data);
+          if (!s.length) {
+            var nx = new Error("DoH " + n.ip + ": sin registros A");
+            nx.soft = !0;
+            return i(nx);
+          }
+          i(null, s);
+        }));
     }
-  }, function (res) {
-    var chunks = [];
-    res.on('data', function (c) { chunks.push(c); });
-    res.on('end', function () {
-      if (res.statusCode !== 200) {
-        return finish(new Error('DoH ' + provider.ip + ': HTTP ' + res.statusCode));
-      }
-      var answer;
+  );
+  return (
+    a.setTimeout(DOH_TIMEOUT, function () {
       try {
-        answer = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      } catch (eJson) {
-        return finish(new Error('DoH ' + provider.ip + ': respuesta no JSON'));
-      }
-      var rows = (answer && answer.Answer) || [];
-      var ips = [];
-      for (var i = 0; i < rows.length; i++) {
-        if (rows[i] && rows[i].type === 1 && isIpv4(rows[i].data)) { ips.push(rows[i].data); }
-      }
-      if (!ips.length) { return finish(new Error('DoH ' + provider.ip + ': sin registros A')); }
-      finish(null, ips);
-    });
-  });
-  req.setTimeout(DOH_TIMEOUT, function () { try { req.abort(); } catch (eAbort) { /* ignore */ } });
-  req.on('timeout', function () { finish(new Error('DoH ' + provider.ip + ': tiempo agotado')); });
-  req.on('error', function (err) { finish(err); });
-  req.end();
-  return req;
+        a.abort();
+      } catch (e) {}
+    }),
+    a.on("timeout", function () {
+      i(new Error("DoH " + n.ip + ": tiempo agotado"));
+    }),
+    a.on("error", function (e) {
+      i(e);
+    }),
+    a.end(),
+    a
+  );
 }
-
-function systemLookup(host, done) {
-  var finished = false;
-  var timer = setTimeout(function () {
-    finish(new Error('DNS del televisor: tiempo agotado'));
-  }, 2500);
-  function finish(err, ips) {
-    if (finished) { return; }
-    finished = true;
-    try { clearTimeout(timer); } catch (eClear) { /* ignore */ }
-    done(err, ips || []);
+function systemLookup(e, n) {
+  var r = !1,
+    t = setTimeout(function () {
+      o(new Error("DNS del televisor: tiempo agotado"));
+    }, 2500);
+  function o(e, o) {
+    if (!r) {
+      r = !0;
+      try {
+        clearTimeout(t);
+      } catch (e) {}
+      n(e, o || []);
+    }
   }
   try {
-    dns.lookup(host, { all: true, family: 4 }, function (err, addrs) {
-      if (err) { return finish(err); }
-      var ips = [];
-      /* Old Node builds ignore {all:true} and answer (address, family) with a
-         string, so handle both shapes. */
-      if (typeof addrs === 'string') {
-        if (isIpv4(addrs)) { ips.push(addrs); }
-      } else {
-        for (var i = 0; i < (addrs || []).length; i++) {
-          var a = addrs[i];
-          var ip = typeof a === 'string' ? a : (a && a.address);
-          if (isIpv4(ip)) { ips.push(ip); }
+    var s = function (e, n) {
+      if (e) return o(e);
+      var r = [];
+      if ("string" == typeof n) isIpv4(n) && r.push(n);
+      else if (Array.isArray(n))
+        for (var t = 0; t < n.length; t++) {
+          var s = n[t],
+            i = "string" == typeof s ? s : s && s.address;
+          isIpv4(i) && r.push(i);
         }
-      }
-      if (!ips.length) { return finish(new Error('DNS del televisor: sin respuesta')); }
-      finish(null, ips);
-    });
+      if (!r.length) return o(new Error("DNS del televisor: sin respuesta"));
+      o(null, r);
+    };
+    try {
+      dns.lookup(e, 4, s);
+    } catch (n) {
+      dns.lookup(e, s);
+    }
   } catch (e) {
-    finish(e);
+    o(e);
   }
 }
-
-/* -------------------------------------------------------------------- query */
-/* Several resolvers are asked at the same time and the first answer wins, so a
- * blocked or slow resolver costs milliseconds instead of a full timeout.  When
- * every resolver fails the network is remembered as "DoH not available" for a
- * while and the system resolver is used, which is the pre-1.6 behaviour. */
-var DOH_DOWN_MS = 5 * 60 * 1000;
-var dohDownUntil = 0;
-
-function queryDoh(host, done) {
-  if (now() < dohDownUntil) { return done(new Error('DoH no disponible en esta red'), []); }
-
-  var pending = PROVIDERS.length;
-  var finished = false;
-  var errors = [];
-  var requests = [];
-
-  function finish(err, ips, provider) {
-    if (finished) { return; }
-    finished = true;
-    for (var i = 0; i < requests.length; i++) {
-      try { requests[i].abort(); } catch (eAbort) { /* ignore */ }
-    }
-    if (err) {
-      dohDownUntil = now() + DOH_DOWN_MS;
-      return done(err, []);
-    }
-    dohDownUntil = 0;
-    done(null, ips, provider);
+/* Antes, si una consulta fallaba en TODOS los proveedores se apagaba DoH
+   durante 5 minutos para cualquier dominio. En redes que filtran por franjas
+   horarias eso dejaba a la app resolviendo con el DNS envenenado del operador
+   justo cuando el bloqueo estaba activo. Ahora cada proveedor entra en
+   cuarentena corta por separado y DoH se reintenta continuamente. */
+var DOH_DOWN_MS = 2e4,
+  dohDownUntil = 0,
+  PROVIDER_COOLDOWN_MS = 45e3,
+  providerDown = {};
+function providerReady(e) {
+  return now() >= (providerDown[e.ip] || 0);
+}
+function providerFailed(e) {
+  providerDown[e.ip] = now() + PROVIDER_COOLDOWN_MS;
+}
+function providerOk(e) {
+  ((providerDown[e.ip] = 0), (dohDownUntil = 0));
+}
+function queryDoh(e, n) {
+  var list = [],
+    i,
+    pending,
+    done = !1,
+    socks = [],
+    errs = [],
+    answered = {},
+    timer = null;
+  for (i = 0; i < PROVIDERS.length; i++)
+    providerReady(PROVIDERS[i]) && list.push(PROVIDERS[i]);
+  if (!list.length) {
+    /* Todos en cuarentena: respuesta inmediata para que la app caiga al DNS
+       del televisor sin esperar, y en 45 s se vuelve a intentar DoH. */
+    return n(new Error("DoH en cuarentena en esta red"), []);
   }
-
-  PROVIDERS.forEach(function (provider) {
-    var req = dohQuery(host, provider, function (err, ips) {
+  pending = list.length;
+  var finish = function (err, ips) {
+    if (done) return;
+    done = !0;
+    if (timer) (clearTimeout(timer), (timer = null));
+    for (var k = 0; k < socks.length; k++)
+      try {
+        socks[k].abort();
+      } catch (e) {}
+    if (err) return ((dohDownUntil = now() + DOH_DOWN_MS), n(err, []));
+    ((dohDownUntil = 0), n(null, ips));
+  };
+  var attempt = function (p, wave) {
+    var req = dohQuery(e, p, function (err, ips) {
+      /* Al ganar un proveedor se abortan los demas y cada aborto llega aqui
+         como error. No es una falla real: ponerlos en cuarentena vaciaba el
+         pool en pocas consultas y la app caia al DNS del operador. */
+      if (done) return;
+      answered[p.ip] = !0;
       pending--;
       if (err) {
-        errors.push(err.message);
-        if (pending === 0) { finish(new Error(errors.join(' | ')), []); }
+        err.soft || providerFailed(p);
+        errs.push(err.message);
+        if (0 === pending && !done) finish(new Error(errs.join(" | ")), []);
         return;
       }
-      finish(null, ips, provider);
+      /* Si tuvo que responder la segunda tanda, los de la primera que siguen
+         mudos si se apartan: evita esperar 600 ms en cada consulta. */
+      if (2 === wave)
+        for (var q = 0; q < 6; q++)
+          answered[list[q].ip] || providerFailed(list[q]);
+      (providerOk(p), finish(null, ips));
     });
-    requests.push(req);
-  });
+    socks.push(req);
+  };
+  for (i = 0; i < 6 && i < list.length; i++) attempt(list[i], 1);
+  list.length > 6 &&
+    (timer = setTimeout(function () {
+      if (((timer = null), !done))
+        for (var k = 6; k < list.length; k++) attempt(list[k], 2);
+    }, 600));
 }
-
-/* resolve(host, cb) -> cb(err, { host, ips, source, at }) */
-function resolve(host, cb) {
-  host = String(host || '');
-  if (!host) { return cb(new Error('host vacio')); }
-  if (isIpv4(host)) {
-    return cb(null, { host: host, ips: [host], source: 'ip', at: now() });
-  }
-  var hit = cached(host);
-  if (hit) { return cb(null, { host: host, ips: hit.ips, source: hit.source, at: hit.at }); }
-
-  function useSystem(previousError) {
-    if (mode === 'doh') { return cb(previousError || new Error('DoH sin respuesta')); }
-    systemLookup(host, function (err, ips) {
-      if (err) { return cb(previousError || err); }
-      var entry = keep(host, ips, 'system', SYSTEM_CACHE_MS);
-      cb(null, { host: host, ips: entry.ips, source: entry.source, at: entry.at });
+function resolve(e, n, a) {
+  a = a || {};
+  if (!(e = String(e || ""))) return n(new Error("host vacio"));
+  if (isIpv4(e)) return n(null, { host: e, ips: [e], source: "ip", at: now() });
+  var r = cached(e);
+  if (r && !(a.preferDoh && "system" === r.source))
+    return n(null, { host: e, ips: r.ips, source: r.source, at: r.at });
+  var t = function (r) {
+    /* DoH fallo: la ultima IP que dio DoH, aunque este vencida, es mas fiable
+       que el DNS del operador. Si esa IP no conecta, proxy.js la descarta con
+       clearCache() y se sigue con los demas respaldos. */
+    var old = cache[e];
+    if (r && !a.dohOnly && old && /^doh/.test(old.source)) {
+      var st = keep(e, old.ips, "doh-stale", 9e4);
+      return n(null, { host: e, ips: st.ips, source: st.source, at: st.at });
+    }
+    if (STATIC_BOOTSTRAP[e]) {
+      /* Respaldo de arranque: IPs conocidas de los hosts del portal cuando DoH
+         no responde. TTL corto (90 s) para que una IP caducada no se quede
+         clavada durante los 10 minutos del caché normal. */
+      var sb = keep(e, STATIC_BOOTSTRAP[e], "static", 9e4);
+      return n(null, { host: e, ips: sb.ips, source: sb.source, at: sb.at });
+    }
+    if ("doh" === mode || a.dohOnly)
+      return n(r || new Error("DoH sin respuesta"));
+    systemLookup(e, function (t, o) {
+      if (t) return n(r || t);
+      var s = keep(e, o, "system", SYSTEM_CACHE_MS);
+      n(null, { host: e, ips: s.ips, source: s.source, at: s.at });
     });
-  }
-
-  if (mode === 'system') { return useSystem(null); }
-
-  queryDoh(host, function (err, ips) {
-    if (err || !ips.length) { return useSystem(err); }
-    var entry = keep(host, ips, 'doh', CACHE_MS);
-    cb(null, { host: host, ips: entry.ips, source: entry.source, at: entry.at });
+  };
+  if ("system" === mode && !a.dohOnly) return t(null);
+  queryDoh(e, function (r, o) {
+    if (r || !o.length) return t(r);
+    var s = keep(e, o, "doh", CACHE_MS);
+    n(null, { host: e, ips: s.ips, source: s.source, at: s.at });
   });
 }
-
-function dial(host, ips) {
-  if (!ips || !ips.length) { return ''; }
-  if (ips.length === 1) { return ips[0]; }
-  dialIndex[host] = ((dialIndex[host] || 0) + 1) % ips.length;
-  return ips[dialIndex[host]];
+function dial(e, n) {
+  return n && n.length
+    ? 1 === n.length
+      ? n[0]
+      : ((dialIndex[e] = ((dialIndex[e] || 0) + 1) % n.length), n[dialIndex[e]])
+    : "";
 }
-
-/* prepare(options, cb)
- * Takes the options object of http/https.request and returns a copy that
- * connects to the resolved IP while keeping the original name for SNI and for
- * the HTTP Host header. */
-function prepare(options, cb) {
-  var host = String(options && (options.hostname || options.host) || '');
-  if (!host) { return cb(new Error('sin host para conectar')); }
-  if (isIpv4(host)) { return cb(null, options); }
-
-  resolve(host, function (err, res) {
-    if (err) { return cb(err); }
-    var out = {};
-    var k;
-    for (k in options) {
-      if (Object.prototype.hasOwnProperty.call(options, k)) { out[k] = options[k]; }
-    }
-    out.hostname = dial(host, res.ips);
-    if (out.host !== undefined) { out.host = out.hostname; }
-    if (!out.servername) { out.servername = host; }
-
-    var headers = {};
-    for (k in (options.headers || {})) {
-      if (Object.prototype.hasOwnProperty.call(options.headers, k)) { headers[k] = options.headers[k]; }
-    }
-    var secure = String(options.protocol || '') === 'https:' || options.secure === true;
-    var port = String(options.port || (secure ? '443' : '80'));
-    var defaultPort = secure ? '443' : '80';
-    headers.Host = host + (port !== defaultPort ? ':' + port : '');
-    out.headers = headers;
-    out._ip = out.hostname;
-    out._hostname = host;
-    cb(null, out);
-  });
+function prepare(e, n) {
+  var r = String((e && (e.hostname || e.host)) || "");
+  return r
+    ? isIpv4(r)
+      ? n(null, e)
+      : void resolve(r, function (t, o) {
+          if (t) return n(t);
+          var s,
+            i = {};
+          for (s in e)
+            Object.prototype.hasOwnProperty.call(e, s) && (i[s] = e[s]);
+          ((i.hostname = dial(r, o.ips)),
+            void 0 !== i.host && (i.host = i.hostname),
+            i.servername || (i.servername = r));
+          delete i.preferDoh;
+          var a = {};
+          for (s in e.headers || {})
+            Object.prototype.hasOwnProperty.call(e.headers, s) &&
+              (a[s] = e.headers[s]);
+          var u = "https:" === String(e.protocol || "") || !0 === e.secure,
+            c = String(e.port || (u ? "443" : "80")),
+            l = u ? "443" : "80";
+          ((a.Host = r + (c !== l ? ":" + c : "")),
+            (i.headers = a),
+            (i._ip = i.hostname),
+            (i._hostname = r),
+            n(null, i));
+        }, { preferDoh: !0 === e.preferDoh })
+    : n(new Error("sin host para conectar"));
 }
-
-/* lookup(hostname, [options], cb)
- * Drop-in replacement for dns.lookup so http/https/net connect through the
- * address obtained by DoH.  It is passed as the `lookup` option, which keeps
- * the original hostname for SNI and for the Host header.  On runtimes that
- * ignore the option nothing changes: the system resolver is used as before. */
-function lookup(hostname, options, cb) {
-  if (typeof options === 'function') { cb = options; options = {}; }
-  options = options || {};
-  resolve(hostname, function (err, res) {
-    if (err) { return cb(err); }
-    var ip = dial(hostname, res.ips);
-    if (options.all) { return cb(null, [{ address: ip, family: 4 }]); }
-    cb(null, ip, 4);
-  });
+function lookup(e, n, r) {
+  ("function" == typeof n && ((r = n), (n = {})),
+    (n = n || {}),
+    resolve(e, function (t, o) {
+      if (t) return r(t);
+      var s = dial(e, o.ips);
+      if (n.all) return r(null, [{ address: s, family: 4 }]);
+      r(null, s, 4);
+    }));
 }
-
-/* probe(ip, port, cb): TCP connect test used by the network diagnostics. */
-function probe(ip, port, cb) {
-  var t0 = now();
-  var finished = false;
-  var socket = null;
-  function finish(err) {
-    if (finished) { return; }
-    finished = true;
-    if (socket) {
-      try { socket.destroy(); } catch (eDestroy) { /* ignore */ }
+function probe(e, n, r) {
+  var t = now(),
+    o = !1,
+    s = null;
+  function i(e) {
+    if (!o) {
+      if (((o = !0), s))
+        try {
+          s.destroy();
+        } catch (e) {}
+      r(e, now() - t);
     }
-    cb(err, now() - t0);
   }
   try {
-    socket = net.connect({ host: ip, port: port });
-    socket.setTimeout(PROBE_TIMEOUT, function () { finish(new Error('tiempo agotado')); });
-    socket.on('connect', function () { finish(null); });
-    socket.on('error', function (err) { finish(err); });
-  } catch (eConnect) {
-    finish(eConnect);
+    ((s = net.connect({ host: e, port: n })).setTimeout(
+      PROBE_TIMEOUT,
+      function () {
+        i(new Error("tiempo agotado"));
+      }
+    ),
+      s.on("connect", function () {
+        i(null);
+      }),
+      s.on("error", function (e) {
+        i(e);
+      }));
+  } catch (e) {
+    i(e);
   }
 }
-
-function setMode(value) {
-  mode = (value === 'doh' || value === 'system') ? value : 'auto';
-  return mode;
+function clearCache(e) {
+  e ? delete cache[e] : ((cache = {}), (dialIndex = {}));
 }
-
-function clearCache(host) {
-  if (host) { delete cache[host]; return; }
-  cache = {};
-  dialIndex = {};
-}
-
 function summary() {
-  var out = [];
-  for (var host in cache) {
-    if (Object.prototype.hasOwnProperty.call(cache, host)) {
-      out.push({
-        host: host,
-        ips: cache[host].ips,
-        source: cache[host].source,
-        ageMs: now() - cache[host].at
+  var e = [];
+  for (var n in cache)
+    Object.prototype.hasOwnProperty.call(cache, n) &&
+      e.push({
+        host: n,
+        ips: cache[n].ips,
+        source: cache[n].source,
+        ageMs: now() - cache[n].at,
       });
-    }
-  }
-  return out;
+  return e;
 }
-
 module.exports = {
   resolve: resolve,
   prepare: prepare,
@@ -374,12 +393,13 @@ module.exports = {
   probe: probe,
   systemLookup: systemLookup,
   queryDoh: queryDoh,
-  setMode: setMode,
-  mode: function () { return mode; },
+  mode: function () {
+    return mode;
+  },
   clearCache: clearCache,
   cached: cached,
   dial: dial,
   summary: summary,
   isIpv4: isIpv4,
-  providers: PROVIDERS
+  providers: PROVIDERS,
 };

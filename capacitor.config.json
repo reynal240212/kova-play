@@ -1,10 +1,15 @@
 {
   "appId": "com.xupertv.pro",
-  "appName": "Xuper TV Pro",
+  "appName": "KOVA PLAY",
   "webDir": "www",
   "server": {
-    "androidScheme": "http",
-    "cleartext": true
+    "url": "https://servidor.tail17d29a.ts.net:8444",
+    "cleartext": true,
+    "allowNavigation": [
+      "servidor.tail17d29a.ts.net",
+      "kovaplay.tail17d29a.ts.net",
+      "kova-play.tail17d29a.ts.net"
+    ]
   },
   "android": {
     "allowMixedContent": true

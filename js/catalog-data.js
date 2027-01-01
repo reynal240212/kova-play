@@ -33,19 +33,45 @@
   }
 
   function getPlaybackSourceBadgeInfo(item) {
-    if (!item) return { label: "", adFree: false, cls: "", source: "" };
-    const isLocal = typeof location !== "undefined" && (location.protocol === "http:" || /^(localhost|127\.0\.0\.1)$/i.test(location.hostname));
+    if (!item) return { label: "", adFree: false, cls: "", source: "", hasXuper: false, hasEmbed: false };
     if (!item.isVod) {
-      return { label: "0 anuncios", adFree: true, cls: "chip-source-clean", source: "TV en Vivo Directo" };
+      return { label: "En Vivo · 0 ads", adFree: true, cls: "chip-source-clean", source: "TV en Vivo (Reproductor propio)", hasXuper: true, hasEmbed: false };
     }
     if (item.isAnimeFlv) {
-      return { label: "0 anuncios", adFree: true, cls: "chip-source-clean", source: "AnimeFLV Directo" };
+      return { label: "Anime · 0 ads", adFree: true, cls: "chip-source-clean", source: "AnimeFLV (Reproductor propio · 0 anuncios)", hasXuper: true, hasEmbed: false };
     }
-    const isMz = /^mz_/i.test(String(item.portalId || ""));
-    if (isLocal && (!isMz || item.magisPortalId)) {
-      return { label: "Magis · 0 ads", adFree: true, cls: "chip-source-clean", source: "Magis Directo (Sin anuncios)" };
+    const portalIdStr = String(item.portalId || "");
+    const hasEmbed = Boolean(item.mzPortalId || /^mz_/i.test(portalIdStr));
+    const hasXuper = Boolean(item.magisPortalId || (portalIdStr && !/^mz_/i.test(portalIdStr)));
+
+    if (hasXuper && hasEmbed) {
+      return {
+        label: "KOVA + Embed",
+        adFree: true,
+        cls: "chip-source-dual",
+        source: "Xuper TV (0 anuncios) + Embed (respaldo)",
+        hasXuper: true,
+        hasEmbed: true
+      };
     }
-    return { label: "Embed", adFree: false, cls: "chip-source-embed", source: "MovieZone (Reproductor Embed)" };
+    if (hasXuper) {
+      return {
+        label: "KOVA · 0 ads",
+        adFree: true,
+        cls: "chip-source-clean",
+        source: "Xuper TV (Reproductor propio · 0 anuncios)",
+        hasXuper: true,
+        hasEmbed: false
+      };
+    }
+    return {
+      label: "Embed · ads",
+      adFree: false,
+      cls: "chip-source-embed",
+      source: "Embed (Servidor externo · con anuncios)",
+      hasXuper: false,
+      hasEmbed: true
+    };
   }
 
   window.isAdultOrMatureItem = isAdultOrMatureItem;
@@ -390,7 +416,13 @@
     const groupedVod = [];
     vodGroups.forEach((grp) => {
       if (grp.entries.length === 1) {
-        groupedVod.push(grp.entries[0].item);
+        const single = Object.assign({}, grp.entries[0].item);
+        const pid = String(single.portalId || "");
+        if (!single.isAnimeFlv && pid) {
+          if (/^mz_/i.test(pid)) single.mzPortalId = single.mzPortalId || pid;
+          else single.magisPortalId = single.magisPortalId || pid;
+        }
+        groupedVod.push(single);
         return;
       }
       // Priorizar entradas con póster real y de MovieZone (géneros completos), luego temporada más baja
@@ -432,11 +464,24 @@
           rep.groupedSeasons = Array.from(seasonsMap.values()).sort((a, b) => a.seasonNumber - b.seasonNumber);
         }
       }
-      // Guardar ID alternativo de Magis (si existe) para reproducción nativa sin anuncios en local
-      const magisEntry = grp.entries.find((e) => e.item.portalId && !/^mz_/i.test(String(e.item.portalId)) && !e.item.isAnimeFlv);
-      if (magisEntry && /^mz_/i.test(String(rep.portalId || ""))) {
-        rep.magisPortalId = magisEntry.item.portalId;
+      // Conservar AMBOS IDs de fuente (Xuper/Magis propio y MovieZone Embed) en una sola carátula sin duplicar
+      let magisId = rep.magisPortalId || "";
+      let mzId = rep.mzPortalId || "";
+      for (const e of grp.entries) {
+        const it = e.item;
+        if (!it || it.isAnimeFlv) continue;
+        const pid = String(it.portalId || "");
+        if (!magisId) {
+          if (it.magisPortalId) magisId = it.magisPortalId;
+          else if (pid && !/^mz_/i.test(pid)) magisId = pid;
+        }
+        if (!mzId) {
+          if (it.mzPortalId) mzId = it.mzPortalId;
+          else if (pid && /^mz_/i.test(pid)) mzId = pid;
+        }
       }
+      if (magisId) rep.magisPortalId = magisId;
+      if (mzId) rep.mzPortalId = mzId;
 
       // Pick best poster/backdrop if rep is missing one
       for (const e of grp.entries) {

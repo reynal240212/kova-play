@@ -601,10 +601,59 @@ function startHttpApi() {
       .then(function (result) { respond(e, null, result); })
       .catch(function (err) { fail(e, err); });
   }),
+  (function () {
+    var trailerCache = {};
+    var TRAILER_TTL = 30 * 60 * 1000;
+    function extractYoutubeId(raw) {
+      var s = String(raw || "").trim();
+      if (!s) return "";
+      if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+      var m = s.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
+      return m ? m[1] : "";
+    }
+    function buildTrailerResponse(videoId) {
+      return {
+        videoId: videoId,
+        embedUrl: "https://www.youtube.com/embed/" + videoId + "?autoplay=1&mute=1&controls=0&loop=1&playlist=" + videoId + "&modestbranding=1&rel=0&playsinline=1&enablejsapi=1"
+      };
+    }
+    service.register("trailer", function (e) {
+      var payload = e.payload || {};
+      var directId = extractYoutubeId(payload.trailer);
+      if (directId) return respond(e, null, buildTrailerResponse(directId));
+
+      var title = String(payload.title || "").replace(/\s*\((?:19|20)\d{2}\)\s*$/g, "").trim();
+      var year = String(payload.year || "").trim();
+      if (!title) return respond(e, null, { videoId: "", embedUrl: "" });
+
+      var key = (title + "|" + year).toLowerCase();
+      var hit = trailerCache[key];
+      if (hit && Date.now() - hit.at < TRAILER_TTL) {
+        return respond(e, null, hit.data);
+      }
+
+      var q = title + (year ? " " + year : "") + " trailer oficial";
+      fetch("https://www.youtube.com/results?search_query=" + encodeURIComponent(q), {
+        headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36" }
+      })
+        .then(function (r) { return r.text(); })
+        .then(function (html) {
+          var m = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+          var vid = m ? m[1] : "";
+          var data = vid ? buildTrailerResponse(vid) : { videoId: "", embedUrl: "" };
+          trailerCache[key] = { at: Date.now(), data: data };
+          respond(e, null, data);
+        })
+        .catch(function () {
+          respond(e, null, { videoId: "", embedUrl: "" });
+        });
+    });
+  })(),
   service.register("detail", function (e) {
     var r = e.payload && e.payload.contentId;
+    var seasonNum = Number((e.payload && e.payload.season) || 1) || 1;
     if (moviezone && moviezone.isMovieZoneId && moviezone.isMovieZoneId(r) && moviezone.detail) {
-      return moviezone.detail(r, function (mzErr, mzRes) {
+      return moviezone.detail(r, seasonNum, function (mzErr, mzRes) {
         respond(e, mzErr, mzRes);
       });
     }
@@ -614,7 +663,7 @@ function startHttpApi() {
       });
     }
     if (moviezone && moviezone.detail) {
-      return moviezone.detail(r, function (mzErr, mzRes) {
+      return moviezone.detail(r, seasonNum, function (mzErr, mzRes) {
         respond(e, mzErr, mzRes);
       });
     }
@@ -690,10 +739,41 @@ function startHttpApi() {
       }
 
       var resolveMagis = function (targetCode) {
+        var turn = proxy.liveTurn ? proxy.liveTurn() : 0;
+        var buildLiveSign = function (signCtx, refreshFn) {
+          if (!signCtx || !magis || typeof magis.liveSignHeaders !== "function") return null;
+          return {
+            headers: function (u, now) {
+              return magis.liveSignHeaders(signCtx, u, now);
+            },
+            refresh: refreshFn,
+            info: signCtx.info || null,
+          };
+        };
+        var refreshLive = function (cb) {
+          magis.resolveLive(
+            targetCode,
+            function (err, fresh) {
+              if (err || !fresh || !fresh.url)
+                return cb(err || new Error("el portal no devolvió URL fresca"));
+              cb(null, {
+                url: fresh.url,
+                headers: fresh.headers || {},
+                backupUrls: fresh.backupUrls || [],
+                sign: buildLiveSign(fresh.sign, refreshLive),
+              });
+            },
+            true,
+            true
+          );
+        };
         magis.resolveLive(
           targetCode,
           function (r2, a2) {
-            if (r2) return fail(e, r2);
+            if (r2) {
+              if (proxy.liveTurnFailed) proxy.liveTurnFailed(turn);
+              return fail(e, r2);
+            }
             var s = urlmod.parse(a2.url || "").hostname || "";
             dnsx.resolve(s, function (r3, s3) {
               var t = (s3 && s3.ips && s3.ips[0]) || "";
@@ -701,7 +781,19 @@ function startHttpApi() {
                 if (r4) return fail(e, r4);
                 var chName = String((a2 && a2.name) || (r && r.name) || "");
                 var is247 = /24[\s\/-]?7/i.test(chName);
-                var s4 = proxy.add(a2.url, a2.headers, 0, t, a2.backupUrls, !0, is247);
+                var liveSign = buildLiveSign(a2.sign, refreshLive);
+                var s4 = proxy.add(
+                  a2.url,
+                  a2.headers,
+                  0,
+                  t,
+                  a2.backupUrls,
+                  !0,
+                  is247,
+                  liveSign,
+                  !!r.tsExt,
+                  turn
+                );
                 if (proxy.markHls) proxy.markHls(s4);
                 if (proxy.onReject && r && r.channelCode) {
                   proxy.onReject(s4, function () {
@@ -712,10 +804,15 @@ function startHttpApi() {
                     }, true);
                   });
                 }
-                ((a2.proxyPath =
-                  proxy.baseUrl() + "/media/" + s4 + "/stream.m3u8"),
-                  (a2.isHls = !0),
-                  respond(e, null, a2));
+                a2.proxyPath = proxy.baseUrl() + "/media/" + s4 + "/stream.m3u8";
+                a2.isHls = !0;
+                var livePayload = {};
+                for (var pk in a2) {
+                  if (Object.prototype.hasOwnProperty.call(a2, pk) && pk !== "sign") {
+                    livePayload[pk] = a2[pk];
+                  }
+                }
+                respond(e, null, livePayload);
               });
             });
           },
@@ -1080,6 +1177,101 @@ function startHttpApi() {
         fail(e, err);
       });
   }),
+  (function () {
+    var imdbCache = new Map();
+    var introCache = new Map();
+    var IMDB_TTL = 24 * 60 * 60 * 1000;
+    var INTRO_TTL = 12 * 60 * 60 * 1000;
+
+    function cleanSeriesTitle(raw) {
+      return String(raw || "")
+        .replace(/(?:\s*[-–:|]?\s*|\s+)(?:Season|Temporada|Temp\.?|T|S)\s*0*\d{1,2}\s*$/i, "")
+        .replace(/\s*\((?:19|20)\d{2}\)\s*$/g, "")
+        .trim();
+    }
+
+    async function lookupImdbSeriesId(title, year) {
+      var clean = cleanSeriesTitle(title);
+      if (!clean) return "";
+      var key = clean.toLowerCase() + "|" + String(year || "");
+      var cached = imdbCache.get(key);
+      if (cached && Date.now() - cached.ts < IMDB_TTL) return cached.id;
+
+      var q = encodeURIComponent(clean);
+      var res = await fetch("https://v3.sg.media-imdb.com/suggestion/x/" + q + ".json", {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        signal: AbortSignal.timeout(4500)
+      });
+      if (!res.ok) return "";
+      var data = await res.json();
+      var list = Array.isArray(data && data.d) ? data.d : [];
+      var tvItems = list.filter(function (x) {
+        var qid = String((x && (x.qid || x.q)) || "").toLowerCase();
+        return /^tt\d+$/.test(String(x && x.id || "")) && (qid.indexOf("tv") >= 0 || qid.indexOf("series") >= 0);
+      });
+      var picked = null;
+      if (year && tvItems.length > 1) {
+        var yNum = Number(year);
+        picked = tvItems.find(function (x) { return Number(x.y) === yNum; }) || tvItems[0];
+      } else {
+        picked = tvItems[0] || null;
+      }
+      var id = picked ? String(picked.id) : "";
+      imdbCache.set(key, { ts: Date.now(), id: id });
+      return id;
+    }
+
+    service.register("skipIntro", function (e) {
+      var p = e.payload || {};
+      var season = Math.max(1, Number(p.season) || 1);
+      var episode = Math.max(1, Number(p.episode) || 1);
+      var title = String(p.title || "").trim();
+      var year = String(p.year || "").trim();
+      var directImdb = /^tt\d+$/.test(String(p.imdbId || "").trim()) ? String(p.imdbId).trim() : "";
+
+      if (!directImdb && !title) {
+        return respond(e, null, { hasIntro: false });
+      }
+
+      (async function () {
+        var imdbId = directImdb || (await lookupImdbSeriesId(title, year));
+        if (!imdbId) return respond(e, null, { hasIntro: false });
+
+        var segKey = imdbId + ":S" + season + "E" + episode;
+        var hit = introCache.get(segKey);
+        if (hit && Date.now() - hit.ts < INTRO_TTL) {
+          return respond(e, null, hit.val);
+        }
+
+        var url = "https://api.introdb.app/segments?imdb_id=" + encodeURIComponent(imdbId) +
+          "&season=" + season + "&episode=" + episode;
+        var res = await fetch(url, {
+          headers: { Accept: "application/json", "User-Agent": "KovaPlay/1.0" },
+          signal: AbortSignal.timeout(4500)
+        });
+        if (!res.ok) {
+          var miss = { hasIntro: false, imdbId: imdbId };
+          introCache.set(segKey, { ts: Date.now(), val: miss });
+          return respond(e, null, miss);
+        }
+        var data = await res.json();
+        var intro = data && data.intro;
+        var valid = Boolean(
+          intro &&
+          typeof intro.start_sec === "number" &&
+          typeof intro.end_sec === "number" &&
+          intro.end_sec > intro.start_sec + 5
+        );
+        var val = valid
+          ? { hasIntro: true, startSec: intro.start_sec, endSec: intro.end_sec, imdbId: imdbId }
+          : { hasIntro: false, imdbId: imdbId };
+        introCache.set(segKey, { ts: Date.now(), val: val });
+        return respond(e, null, val);
+      })().catch(function () {
+        respond(e, null, { hasIntro: false });
+      });
+    });
+  })(),
   console.log("[xuper-service] started " + pkg.name + " v" + pkg.version));
 
 /* API local de respaldo: se arranca después de registrar todos los métodos. */

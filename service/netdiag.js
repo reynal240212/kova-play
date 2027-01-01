@@ -100,9 +100,6 @@ function httpsCheck(e, r, t) {
     });
   }
 }
-function first(e) {
-  return e && e.length ? e[0] : "";
-}
 function hasCommon(e, r) {
   if (!e || !r) return !1;
   for (var t = 0; t < e.length; t++) if (-1 !== r.indexOf(e[t])) return !0;
@@ -377,21 +374,26 @@ function layerProbe(e, r, t) {
           f = { "User-Agent": "Ranger/4.9.4-17294ac0", Host: h.host || p };
         for (var m in r || {})
           Object.prototype.hasOwnProperty.call(r, m) && (f[m] = r[m]);
+        f.Range || (f.Range = "bytes=0-0");
         var v = {
             hostname: o,
             servername: p,
             rejectUnauthorized: !1,
             port: u,
             path: h.path || "/",
-            method: "HEAD",
+            /* Algunos CDN responden 404 a HEAD aunque GET sí entregue el
+               manifiesto. Usa un GET mínimo para probar la URL real. */
+            method: "GET",
             headers: f,
           },
           k = (l ? c : a).request(v, function (e) {
             (e.resume(),
               e.on("end", function () {
                 s({
-                  ok: e.statusCode >= 200 && e.statusCode < 500,
+                  ok: e.statusCode >= 200 && e.statusCode < 400,
                   status: e.statusCode,
+                  error:
+                    e.statusCode >= 400 ? "HTTP " + e.statusCode : "",
                   ms: now() - n,
                 });
               }));
@@ -520,6 +522,14 @@ function runLayers(e, r) {
     parallel(t, function (e) {
       for (var t = {}, o = 0; o < n.length; o++)
         t[n[o]] = e[o] || { ok: !1, timeout: !0, error: "sin-resultado" };
+      /* v8/active solo acepta POST: un 405 a esta prueba (GET) es la respuesta
+         normal de un portal vivo, no un error. */
+      if (t.portal && 405 === t.portal.status)
+        t.portal = { ok: !0, ms: t.portal.ms };
+      /* El enlace de vivo es de un solo uso: un 409 a esta prueba significa
+         que la CDN responde. */
+      if (t.live && 409 === t.live.status)
+        t.live = { ok: !0, status: 409, ms: t.live.ms };
       r(null, t);
     }));
 }

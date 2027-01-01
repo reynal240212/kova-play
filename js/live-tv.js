@@ -3,6 +3,101 @@
   // =========================================================================
   // 5B. PANEL DE TV EN VIVO ESTILO XUPER .EXE (REPRODUCTOR IZQUIERDA + PAÍSES Y LISTA DERECHA)
   // =========================================================================
+  const LIVE_RECENTS_KEY = "xuper_live_recents_v1";
+  const LIVE_FAV_META_KEY = "xuper_live_fav_meta_v1";
+
+  function loadStoredLiveList(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  function saveStoredLiveList(key, arr) {
+    try {
+      localStorage.setItem(key, JSON.stringify(arr));
+    } catch (_) {}
+  }
+
+  function recordLiveRecentChannel(ch) {
+    if (!ch || !ch.id) return;
+    const snap = {
+      id: ch.id,
+      number: ch.number || "",
+      name: ch.name || "Canal",
+      group: ch.group || "TV en Vivo",
+      logo: ch.logo || "",
+      channelCode: ch.channelCode || "",
+      url: ch.url || "",
+      streamUrl: ch.streamUrl || "",
+      isPortalLive: Boolean(ch.isPortalLive)
+    };
+    const list = loadStoredLiveList(LIVE_RECENTS_KEY).filter((x) => x && x.id !== snap.id);
+    list.unshift(snap);
+    saveStoredLiveList(LIVE_RECENTS_KEY, list.slice(0, 24));
+  }
+
+  function syncLiveFavMeta(ch, isFav) {
+    if (!ch || !ch.id) return;
+    let list = loadStoredLiveList(LIVE_FAV_META_KEY).filter((x) => x && x.id !== ch.id);
+    if (isFav) {
+      list.unshift({
+        id: ch.id,
+        number: ch.number || "",
+        name: ch.name || "Canal",
+        group: ch.group || "Favoritos",
+        logo: ch.logo || "",
+        channelCode: ch.channelCode || "",
+        url: ch.url || "",
+        streamUrl: ch.streamUrl || "",
+        isPortalLive: Boolean(ch.isPortalLive)
+      });
+    }
+    saveStoredLiveList(LIVE_FAV_META_KEY, list.slice(0, 80));
+  }
+
+  function updateLiveMuteButton() {
+    if (!dom.btnLiveMute) return;
+    const muted = Boolean(state.livePreviewMuted);
+    dom.btnLiveMute.classList.toggle("is-muted", muted);
+    dom.btnLiveMute.title = muted ? "Activar sonido" : "Silenciar";
+    dom.btnLiveMute.setAttribute("aria-label", dom.btnLiveMute.title);
+    dom.btnLiveMute.innerHTML = muted
+      ? '<svg class="ui-svg live-stroke-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+      : '<svg class="ui-svg live-stroke-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  }
+
+  function updateLiveFavButton(ch) {
+    if (!dom.btnLiveFav || !ch) return;
+    const isFav = state.favorites.includes(ch.id);
+    dom.btnLiveFav.classList.toggle("is-fav", isFav);
+    dom.btnLiveFav.title = isFav ? "Quitar de Favoritos" : "Agregar a Favoritos";
+    dom.btnLiveFav.setAttribute("aria-label", dom.btnLiveFav.title);
+    dom.btnLiveFav.innerHTML = isFav
+      ? '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+  }
+
+  function setLivePreviewLoader(visible, text, isError) {
+    const loader = document.getElementById("live-preview-loader");
+    const label = document.getElementById("live-preview-loader-text");
+    const errActions = document.getElementById("live-preview-error-actions");
+    if (!loader) return;
+    if (visible) {
+      if (label && text) label.textContent = text;
+      loader.classList.toggle("is-error", Boolean(isError));
+      if (errActions) errActions.classList.toggle("hidden", !isError);
+      loader.classList.remove("hidden");
+    } else {
+      loader.classList.add("hidden");
+      loader.classList.remove("is-error");
+      if (errActions) errActions.classList.add("hidden");
+    }
+  }
+
   function stopLivePreviewPlayer() {
     if (state.livePreviewHls) {
       try {
@@ -33,6 +128,8 @@
     dom.emptyState.classList.add("hidden");
 
     const PUBLIC_LIVE_LISTS = [
+      { id: "live_favorites", name: "★ Favoritos" },
+      { id: "live_recents", name: "⏱ Recientes" },
       { id: "tvplus_sports", name: `Deportes En Vivo HD (${TVPLUS_SPORTS_CHANNELS.length})` },
       { id: "m3u_tdt", name: "TDTChannels España / TV Abierta (202)", m3uUrl: "https://www.tdtchannels.com/lists/tv.m3u8" },
       { id: "m3u_spa", name: "TV en Español (En Vivo)", m3uUrl: "https://iptv-org.github.io/iptv/languages/spa.m3u" },
@@ -115,39 +212,55 @@
 
   async function loadLiveCategoryChannels(catId) {
     state.activeLiveCatId = catId;
+    activeLiveLetter = "";
     renderLiveCategoriesBar();
 
     const activeCatObj = state.liveCategories.find((c) => String(c.id) === String(catId));
     const catName = activeCatObj ? activeCatObj.name : "Canales en Vivo";
     if (dom.liveListTitle) dom.liveListTitle.textContent = `${catName}`;
 
-    // 1. Si es "Todos Xuper (76182)" y tenemos los 1,035 canales extraídos del .exe en window.XUPERTV_LIVE_CHANNELS, mostrarlos TODOS al instante!
-    if ((String(catId) === "76182" || catId === "all_exe") && Array.isArray(window.XUPERTV_LIVE_CHANNELS) && window.XUPERTV_LIVE_CHANNELS.length > 0) {
-      state.livePanelChannels = window.XUPERTV_LIVE_CHANNELS.map((ch, idx) => ({
-        id: `xuper-live-${ch.channelCode || idx}`,
-        number: String(idx + 1).padStart(2, "0"),
-        name: ch.name || `Canal ${idx + 1}`,
-        group: "TV en Vivo Xuper",
-        logo: ch.logo || "",
-        channelCode: ch.channelCode || "",
-        url: "",
-        isPortalLive: true
-      }));
-      if (dom.liveListTitle) {
-        dom.liveListTitle.textContent = `Todos los Canales Xuper (${state.livePanelChannels.length} canales)`;
-      }
+    // 0. Categorías rápidas de Favoritos y Recientes
+    if (catId === "live_favorites") {
+      const storedFavs = loadStoredLiveList(LIVE_FAV_META_KEY).filter((c) => state.favorites.includes(c.id));
+      const knownIds = new Set(storedFavs.map((c) => c.id));
+      const extraFromDefault = (Array.isArray(TVPLUS_SPORTS_CHANNELS) ? TVPLUS_SPORTS_CHANNELS : [])
+        .concat(Array.isArray(DEFAULT_CHANNELS) ? DEFAULT_CHANNELS.filter((c) => !c.isVod) : [])
+        .filter((c) => c && state.favorites.includes(c.id) && !knownIds.has(c.id));
+      state.livePanelChannels = [...storedFavs, ...extraFromDefault];
+      if (dom.liveListTitle) dom.liveListTitle.textContent = `★ Favoritos (${state.livePanelChannels.length})`;
       applyLiveChannelListFilter();
       if (state.filteredLivePanelChannels.length > 0) {
-        playChannelInLivePreview(0);
+        playChannelInLivePreview(0, 0);
+      } else {
+        setLivePreviewLoader(false);
+        if (dom.liveChannelsList) {
+          dom.liveChannelsList.innerHTML = `<div style="padding:18px;color:#9ca3af;">Aún no tienes canales favoritos. Toca ★ en cualquier canal para guardarlo aquí.</div>`;
+        }
       }
       return;
     }
 
+    if (catId === "live_recents") {
+      state.livePanelChannels = loadStoredLiveList(LIVE_RECENTS_KEY);
+      if (dom.liveListTitle) dom.liveListTitle.textContent = `⏱ Recientes (${state.livePanelChannels.length})`;
+      applyLiveChannelListFilter();
+      if (state.filteredLivePanelChannels.length > 0) {
+        playChannelInLivePreview(0, 0);
+      } else {
+        setLivePreviewLoader(false);
+        if (dom.liveChannelsList) {
+          dom.liveChannelsList.innerHTML = `<div style="padding:18px;color:#9ca3af;">Aquí aparecerán los últimos canales que veas en vivo.</div>`;
+        }
+      }
+      return;
+    }
+
+    // 1. Si es "tvplus_sports" o lista M3U pública, manejar directamente
     if (catId === "tvplus_sports" || catId === "verified") {
       state.livePanelChannels = TVPLUS_SPORTS_CHANNELS.slice();
       applyLiveChannelListFilter();
       if (state.filteredLivePanelChannels.length > 0) {
-        playChannelInLivePreview(0);
+        playChannelInLivePreview(0, 0);
       }
       return;
     }
@@ -211,63 +324,135 @@
         </div>
       `).join("");
     }
+    setLivePreviewLoader(true, `Cargando canales de ${catName}...`, false);
 
+    const mapLiveList = (arr) => arr.map((ch, idx) => ({
+      id: `xuper-live-${ch.channelCode || idx}`,
+      number: String(idx + 1).padStart(2, "0"),
+      name: ch.name || `Canal ${idx + 1}`,
+      group: catName,
+      logo: ch.logo || "",
+      channelCode: ch.channelCode || "",
+      url: ch.streamUrl || "",
+      isPortalLive: Boolean(ch.channelCode && !ch.streamUrl)
+    }));
+
+    let startedPlayback = false;
     try {
       const allFetched = [];
       let pageNum = 1;
       let hasMore = true;
+      const maxPages = String(catId) === "76182" ? 4 : 10;
 
-      // Cargar todas las páginas de esa categoría o país (hasta 15 páginas de 50 = 750 canales por país)
-      while (hasMore && pageNum <= 15) {
+      // Cargar la primera página rápido y arrancar reproducción al instante
+      while (hasMore && pageNum <= maxPages) {
+        if (String(state.activeLiveCatId) !== String(catId)) return;
         const res = await callLocalXuperService("liveChannels", {
           columnId: catId,
           pageNum: pageNum,
           pageSize: 50
         });
+        if (String(state.activeLiveCatId) !== String(catId)) return;
         const pageCh = (res && Array.isArray(res.channels) && res.channels) || [];
         allFetched.push(...pageCh);
         hasMore = Boolean(res && res.hasMore && pageCh.length > 0);
         pageNum++;
+
+        if (allFetched.length > 0) {
+          state.livePanelChannels = mapLiveList(allFetched);
+          if (dom.liveListTitle) {
+            dom.liveListTitle.textContent = `${catName} (${state.livePanelChannels.length} canales)`;
+          }
+          applyLiveChannelListFilter();
+          if (!startedPlayback && state.filteredLivePanelChannels.length > 0) {
+            startedPlayback = true;
+            playChannelInLivePreview(0, 0);
+          }
+        }
       }
 
-      if (allFetched.length > 0) {
-        state.livePanelChannels = allFetched.map((ch, idx) => ({
-          id: `xuper-live-${ch.channelCode || idx}`,
-          number: String(idx + 1).padStart(2, "0"),
-          name: ch.name || `Canal ${idx + 1}`,
-          group: catName,
-          logo: ch.logo || "",
-          channelCode: ch.channelCode || "",
-          url: ch.streamUrl || "",
-          isPortalLive: Boolean(ch.channelCode && !ch.streamUrl)
-        }));
-        if (dom.liveListTitle) {
-          dom.liveListTitle.textContent = `${catName} (${state.livePanelChannels.length} canales)`;
+      if (allFetched.length === 0) {
+        if (String(catId) === "76182" && Array.isArray(window.XUPERTV_LIVE_CHANNELS) && window.XUPERTV_LIVE_CHANNELS.length > 0) {
+          state.livePanelChannels = mapLiveList(window.XUPERTV_LIVE_CHANNELS);
+        } else {
+          state.livePanelChannels = DEFAULT_CHANNELS.filter((c) => !c.isVod);
         }
+      }
+    } catch (err) {
+      if (String(catId) === "76182" && Array.isArray(window.XUPERTV_LIVE_CHANNELS) && window.XUPERTV_LIVE_CHANNELS.length > 0) {
+        state.livePanelChannels = mapLiveList(window.XUPERTV_LIVE_CHANNELS);
       } else {
         state.livePanelChannels = DEFAULT_CHANNELS.filter((c) => !c.isVod);
       }
-    } catch (err) {
-      state.livePanelChannels = DEFAULT_CHANNELS.filter((c) => !c.isVod);
     }
 
-    applyLiveChannelListFilter();
-    if (state.filteredLivePanelChannels.length > 0) {
-      playChannelInLivePreview(0);
+    if (!startedPlayback) {
+      applyLiveChannelListFilter();
+      if (state.filteredLivePanelChannels.length > 0) {
+        playChannelInLivePreview(0, 0);
+      }
     }
+  }
+
+  let activeLiveLetter = "";
+
+  function renderLiveAzBar() {
+    if (!dom.liveChannelsList || !dom.liveChannelsList.parentElement) return;
+    let bar = document.getElementById("live-az-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "live-az-bar";
+      bar.style.cssText = "display:flex;gap:4px;overflow-x:auto;padding:6px 4px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:center;";
+      dom.liveChannelsList.parentElement.insertBefore(bar, dom.liveChannelsList);
+    }
+    const letters = new Set();
+    (state.livePanelChannels || []).forEach((c) => {
+      const ch = String((c && c.name) || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+      const first = ch.charAt(0);
+      if (/[A-Z]/.test(first)) letters.add(first);
+      else if (/[0-9]/.test(first)) letters.add("#");
+    });
+    const sorted = Array.from(letters).sort((a, b) => (a === "#" ? -1 : b === "#" ? 1 : a.localeCompare(b)));
+    if (sorted.length < 3) {
+      bar.style.display = "none";
+      return;
+    }
+    bar.style.display = "flex";
+    const items = [""].concat(sorted);
+    bar.innerHTML = "";
+    items.forEach((lt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      const isAct = activeLiveLetter === lt;
+      btn.textContent = lt || "Todos";
+      btn.style.cssText = `flex:0 0 auto;min-width:${lt ? "28px" : "52px"};height:26px;padding:0 7px;border-radius:999px;border:1px solid ${isAct ? "#ff8533" : "rgba(255,255,255,0.14)"};background:${isAct ? "#ff8533" : "rgba(255,255,255,0.06)"};color:${isAct ? "#0b0d12" : "#e5e7eb"};font-size:0.74rem;font-weight:800;cursor:pointer;`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activeLiveLetter = lt;
+        applyLiveChannelListFilter();
+      });
+      bar.appendChild(btn);
+    });
   }
 
   function applyLiveChannelListFilter() {
     const q = (state.liveChannelSearchQuery || "").trim().toLowerCase();
-    if (!q) {
-      state.filteredLivePanelChannels = [...state.livePanelChannels];
-    } else {
-      state.filteredLivePanelChannels = state.livePanelChannels.filter(
+    let list = [...state.livePanelChannels];
+    if (q) {
+      list = list.filter(
         (c) =>
           (c.name && c.name.toLowerCase().includes(q)) ||
           (c.number && String(c.number).includes(q))
       );
     }
+    if (activeLiveLetter) {
+      list = list.filter((c) => {
+        const first = String((c && c.name) || "").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().charAt(0);
+        return activeLiveLetter === "#" ? /[0-9]/.test(first) : first === activeLiveLetter;
+      });
+    }
+    state.filteredLivePanelChannels = list;
+    renderLiveAzBar();
     renderLiveChannelsRightList();
   }
 
@@ -296,11 +481,26 @@
         ? `<img class="live-row-logo" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" onerror="this.style.display='none'" />`
         : `<span class="live-row-logo" style="display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.72rem;color:#ff8533;">TV</span>`;
 
+      const isFav = state.favorites.includes(ch.id);
       row.innerHTML = `
         <span class="live-row-num">${escapeHtml(String(idx + 1).padStart(2, "0"))}</span>
         ${logoHtml}
         <span class="live-row-title">${escapeHtml(ch.name)}</span>
+        <span class="live-row-fav-btn ${isFav ? "is-fav" : ""}" role="button" tabindex="-1" title="${isFav ? "Quitar de favoritos" : "Agregar a favoritos"}" aria-label="Favorito">${isFav ? "★" : "☆"}</span>
       `;
+
+      const favIconBtn = row.querySelector(".live-row-fav-btn");
+      if (favIconBtn) {
+        favIconBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleChannelFavorite(ch.id);
+          const nowFav = state.favorites.includes(ch.id);
+          syncLiveFavMeta(ch, nowFav);
+          favIconBtn.classList.toggle("is-fav", nowFav);
+          favIconBtn.textContent = nowFav ? "★" : "☆";
+          if (idx === state.currentLivePanelIdx) updateLiveFavButton(ch);
+        });
+      }
 
       row.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -333,7 +533,7 @@
   }
 
   let livePreviewSeq = 0;
-  async function playChannelInLivePreview(idx) {
+  async function playChannelInLivePreview(idx, autoFallbackLeft = 0) {
     if (idx < 0 || idx >= state.filteredLivePanelChannels.length) return;
     const mySeq = ++livePreviewSeq;
     state.currentLivePanelIdx = idx;
@@ -342,17 +542,21 @@
 
     document.querySelectorAll("#live-channels-list .live-row-item").forEach((el, i) => {
       el.classList.toggle("is-current-live", i === idx);
+      if (i === idx) {
+        try { el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (_) {}
+      }
     });
 
     if (dom.liveNowNum) dom.liveNowNum.textContent = String(idx + 1).padStart(2, "0");
     if (dom.liveNowName) dom.liveNowName.textContent = ch.name;
-    if (dom.btnLiveFav) {
-      dom.btnLiveFav.textContent = state.favorites.includes(ch.id) ? "En Favoritos" : "Favorito";
-    }
+    updateLiveFavButton(ch);
+    updateLiveMuteButton();
+    recordLiveRecentChannel(ch);
     if (dom.livePreviewStatus) {
       dom.livePreviewStatus.textContent = `Conectando con ${ch.name}...`;
       dom.livePreviewStatus.classList.remove("hidden");
     }
+    setLivePreviewLoader(true, `Sintonizando ${ch.name}...`, false);
 
     stopLivePreviewPlayer();
 
@@ -390,8 +594,9 @@
       if (!streamUrl) throw new Error("Sin URL de transmisión");
 
       const hideStatus = () => {
-        if (mySeq === livePreviewSeq && dom.livePreviewStatus) {
-          dom.livePreviewStatus.classList.add("hidden");
+        if (mySeq === livePreviewSeq) {
+          if (dom.livePreviewStatus) dom.livePreviewStatus.classList.add("hidden");
+          setLivePreviewLoader(false);
         }
       };
 
@@ -404,7 +609,7 @@
             if (mySeq !== livePreviewSeq) return;
             state.livePreviewMuted = true;
             dom.livePreviewVideo.muted = true;
-            if (dom.btnLiveMute) dom.btnLiveMute.textContent = "Silenciado";
+            updateLiveMuteButton();
             dom.livePreviewVideo.play().catch(() => {});
           });
         }
@@ -415,6 +620,11 @@
         stopLivePreviewPlayer();
         dom.livePreviewVideo.onplaying = hideStatus;
         dom.livePreviewVideo.oncanplay = hideStatus;
+        dom.livePreviewVideo.onwaiting = () => {
+          if (mySeq === livePreviewSeq) {
+            setLivePreviewLoader(true, `Cargando señal de ${ch.name}...`, false);
+          }
+        };
         dom.livePreviewVideo.onerror = () => {
           if (mySeq !== livePreviewSeq || !dom.livePreviewStatus) return;
           const mErr = dom.livePreviewVideo.error;
@@ -458,7 +668,9 @@
                 return;
               }
             }
-            if (recoveryAttempts < 2) {
+            const httpStatus = (data.response && Number(data.response.code)) || 0;
+            const isDeadStream = httpStatus === 404 || httpStatus === 410 || httpStatus === 403;
+            if (!isDeadStream && recoveryAttempts < 2) {
               recoveryAttempts++;
               if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
                 hls.recoverMediaError();
@@ -469,9 +681,10 @@
                 return;
               }
             }
+            const errTxt = `Señal fuera de aire (${ch.name}${httpStatus ? " · HTTP " + httpStatus : ""})`;
+            setLivePreviewLoader(true, errTxt, true);
             if (dom.livePreviewStatus) {
-              const httpStatus = (data.response && Number(data.response.code)) || 0;
-              dom.livePreviewStatus.textContent = `Señal temporalmente sin respuesta (${ch.name}${data.details ? " • " + data.details : ""}${httpStatus ? " HTTP " + httpStatus : ""})`;
+              dom.livePreviewStatus.textContent = errTxt;
               dom.livePreviewStatus.classList.remove("hidden");
             }
           });
@@ -484,8 +697,9 @@
       startPreviewStream(streamUrl, isHlsHint);
     } catch (err) {
       if (mySeq !== livePreviewSeq) return;
+      const msg = (err && err.message) ? err.message : "No se pudo sintonizar";
+      setLivePreviewLoader(true, `${ch.name}: ${msg}`, true);
       if (dom.livePreviewStatus) {
-        const msg = (err && err.message) ? err.message : "No se pudo sintonizar";
         dom.livePreviewStatus.textContent = `${ch.name}: ${msg}`;
         dom.livePreviewStatus.classList.remove("hidden");
       }
@@ -539,7 +753,35 @@
         e.stopPropagation();
         state.livePreviewMuted = !state.livePreviewMuted;
         if (dom.livePreviewVideo) dom.livePreviewVideo.muted = state.livePreviewMuted;
-        dom.btnLiveMute.textContent = state.livePreviewMuted ? "Silenciado" : "Sonido";
+        updateLiveMuteButton();
+      });
+    }
+    const btnLiveReload = document.getElementById("btn-live-reload");
+    if (btnLiveReload) {
+      btnLiveReload.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (state.currentLivePanelIdx >= 0) {
+          playChannelInLivePreview(state.currentLivePanelIdx, 0);
+        }
+      });
+    }
+    const btnLiveLoaderRetry = document.getElementById("btn-live-loader-retry");
+    if (btnLiveLoaderRetry) {
+      btnLiveLoaderRetry.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (state.currentLivePanelIdx >= 0) {
+          playChannelInLivePreview(state.currentLivePanelIdx, 0);
+        }
+      });
+    }
+    const btnLiveLoaderNext = document.getElementById("btn-live-loader-next");
+    if (btnLiveLoaderNext) {
+      btnLiveLoaderNext.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const total = state.filteredLivePanelChannels.length;
+        if (total > 0) {
+          playChannelInLivePreview((state.currentLivePanelIdx + 1) % total, 0);
+        }
       });
     }
     if (dom.btnLiveFav) {
@@ -548,7 +790,14 @@
         const ch = state.filteredLivePanelChannels[state.currentLivePanelIdx];
         if (ch) {
           toggleChannelFavorite(ch.id);
-          dom.btnLiveFav.textContent = state.favorites.includes(ch.id) ? "En Favoritos" : "Favorito";
+          const nowFav = state.favorites.includes(ch.id);
+          syncLiveFavMeta(ch, nowFav);
+          updateLiveFavButton(ch);
+          const activeRowFav = document.querySelector("#live-channels-list .live-row-item.is-current-live .live-row-fav-btn");
+          if (activeRowFav) {
+            activeRowFav.classList.toggle("is-fav", nowFav);
+            activeRowFav.textContent = nowFav ? "★" : "☆";
+          }
         }
       });
     }
@@ -579,6 +828,29 @@
     document.querySelectorAll(".xuper-sidebar .side-item").forEach((btn) => {
       btn.classList.toggle("active-section", btn.dataset.section === sectionId);
     });
+
+    if (window.kovaYoutubeHub && typeof window.kovaYoutubeHub.hide === "function") {
+      window.kovaYoutubeHub.hide();
+    }
+    if (window.kovaSpotifyHub && typeof window.kovaSpotifyHub.hide === "function") {
+      window.kovaSpotifyHub.hide();
+    }
+
+    if (sectionId === "youtube") {
+      stopLivePreviewPlayer();
+      if (window.kovaYoutubeHub && typeof window.kovaYoutubeHub.show === "function") {
+        window.kovaYoutubeHub.show();
+      }
+      return;
+    }
+
+    if (sectionId === "spotify") {
+      stopLivePreviewPlayer();
+      if (window.kovaSpotifyHub && typeof window.kovaSpotifyHub.show === "function") {
+        window.kovaSpotifyHub.show();
+      }
+      return;
+    }
 
     // Si el usuario entra a "TV en Vivo" y no está buscando texto en el buscador general, abrir el Panel de TV en Vivo estilo Xuper .exe
     if (sectionId === "tv" && !state.searchQuery) {

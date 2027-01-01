@@ -779,6 +779,11 @@
   border: 1px solid rgba(52, 211, 153, 0.65);
   color: #a7f3d0;
 }
+.chip-source-dual {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(59, 130, 246, 0.28));
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  color: #e0f2fe;
+}
 .chip-source-embed {
   background: rgba(245, 158, 11, 0.2);
   border: 1px solid rgba(251, 191, 36, 0.55);
@@ -788,17 +793,16 @@
 /* Badge visible por fuera en cada póster de carrusel (se oculta al hacer hover para dejar libres los botones) */
 .netflix-card .card-source-pill {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 6px;
+  left: 6px;
   z-index: 7;
-  padding: 2px 7px;
+  padding: 2px 6px;
   border-radius: 999px;
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  line-height: 1.25;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  letter-spacing: 0.015em;
+  line-height: 1.2;
+  opacity: 0.94;
   pointer-events: none;
   transition: opacity 0.16s ease;
 }
@@ -806,6 +810,11 @@
   background: rgba(6, 78, 59, 0.82);
   border: 1px solid rgba(52, 211, 153, 0.75);
   color: #a7f3d0;
+}
+.netflix-card .card-source-pill.chip-source-dual {
+  background: linear-gradient(135deg, rgba(6, 78, 59, 0.9), rgba(30, 64, 175, 0.88));
+  border: 1px solid rgba(56, 189, 248, 0.82);
+  color: #e0f2fe;
 }
 .netflix-card .card-source-pill.chip-source-embed {
   background: rgba(120, 53, 15, 0.78);
@@ -2345,3 +2354,928 @@
     display: inline-flex !important;
   }
 }
+
+/* ============================================================================
+   PULIDO VISUAL: HERO LEGIBLE, NAVBAR LIMPIO EN WEB Y CONTROLES SIN COLISIÓN
+   ============================================================================ */
+#btn-app-update.hidden,
+.xuper-topbar .app-update-btn.hidden {
+  display: none !important;
+}
+
+/* Ocultar el botón móvil "Más" en escritorio */
+@media (min-width: 901px) {
+  #mobile-more-button,
+  .mobile-more-button {
+    display: none !important;
+  }
+
+  /* Evitar que el borde de foco se corte arriba/abajo en las pestañas del navbar */
+  .xuper-topbar .xuper-sidebar .side-item:focus-visible,
+  .xuper-topbar .xuper-sidebar .side-item.tv-focused {
+    outline: none !important;
+    outline-offset: 0 !important;
+    box-shadow: inset 0 0 0 2px #62e1ff, 0 0 12px rgba(98, 225, 255, 0.35) !important;
+  }
+}
+
+#home-hero .home-hero-title,
+.home-hero .home-hero-title {
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.88), 0 1px 3px rgba(0, 0, 0, 0.95) !important;
+}
+
+#home-hero .home-hero-synopsis,
+.home-hero .home-hero-synopsis {
+  color: #f1f5f9 !important;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.92), 0 1px 2px rgba(0, 0, 0, 0.96) !important;
+}
+
+@media (min-width: 901px) {
+  #home-hero .hero-carousel-controls,
+  .home-hero .hero-carousel-controls {
+    left: auto !important;
+    right: 32px !important;
+    bottom: 24px !important;
+    transform: none !important;
+    background: rgba(10, 15, 28, 0.56);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1520px) {
+  .xuper-topbar {
+    gap: 8px !important;
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+  .xuper-topbar .xuper-sidebar .side-item {
+    padding: 6px 9px !important;
+    font-size: 0.78rem !important;
+  }
+}
+
+/* ============================================================================
+   RENDIMIENTO ANDROID TV / WEBVIEW (content-visibility + SIN BLUR PESADO)
+   ============================================================================ */
+.netflix-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 290px;
+  contain: layout style;
+}
+
+.netflix-card {
+  contain: layout style paint;
+}
+
+html.is-tv-lite *,
+html.is-tv-lite *::before,
+html.is-tv-lite *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.is-tv-lite .xuper-topbar {
+  background: rgba(10, 14, 24, 0.96) !important;
+}
+
+html.is-tv-lite .netflix-card,
+html.is-tv-lite .xuper-card {
+  transition: transform 0.12s ease, border-color 0.12s ease !important;
+  box-shadow: none !important;
+}
+
+html.is-tv-lite .netflix-card:hover,
+html.is-tv-lite .netflix-card.tv-focused,
+html.is-tv-lite .xuper-card:hover,
+html.is-tv-lite .xuper-card.tv-focused {
+  box-shadow: 0 0 0 2px #62e1ff !important;
+}
+
+html.is-tv-lite .modal-overlay,
+html.is-tv-lite #xuper-profiles-modal.nf-profile-overlay {
+  background: rgba(0, 0, 0, 0.86) !important;
+}
+
+/* ============================================================================
+   NETFLIX / MAX MINIMALIST DESKTOP NAVBAR (>= 641px)
+   Transparent top fade over hero -> sleek dark glass on scroll
+   Pure typography links + "Más ▾" menu + expandable minimalist search
+   ============================================================================ */
+.desktop-more-wrap,
+.desktop-search-toggle {
+  display: none;
+}
+
+@media (min-width: 641px) {
+  .xuper-topbar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 80 !important;
+    min-height: 64px !important;
+    padding: 0 32px !important;
+    gap: 24px !important;
+    border-bottom: 1px solid transparent !important;
+    box-shadow: none !important;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
+  }
+
+  .xuper-topbar::before {
+    background: linear-gradient(
+      180deg,
+      rgba(6, 8, 14, 0.86) 0%,
+      rgba(6, 8, 14, 0.44) 62%,
+      rgba(6, 8, 14, 0) 100%
+    ) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    transition: background 0.28s ease, backdrop-filter 0.28s ease !important;
+  }
+
+  .xuper-topbar.is-scrolled {
+    border-bottom-color: rgba(255, 255, 255, 0.07) !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42) !important;
+  }
+
+  .xuper-topbar.is-scrolled::before {
+    background: rgba(9, 11, 17, 0.92) !important;
+    backdrop-filter: blur(20px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+  }
+
+  /* Clean single-line brand without subtitle clutter */
+  .xuper-topbar .status-label {
+    display: none !important;
+  }
+
+  .xuper-topbar .brand-home-btn {
+    padding: 4px 6px 4px 0 !important;
+    gap: 10px !important;
+    border: none !important;
+  }
+
+  .xuper-topbar .brand-home-btn:hover {
+    background: transparent !important;
+    opacity: 0.92 !important;
+  }
+
+  .xuper-topbar .brand-logo-img {
+    width: 30px !important;
+    height: 30px !important;
+    border-radius: 8px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  .xuper-topbar .brand-main {
+    font-size: 1.04rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.025em !important;
+  }
+
+  .xuper-topbar .brand-accent {
+    font-size: 0.58rem !important;
+    padding: 2px 6px !important;
+    letter-spacing: 0.09em !important;
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #e2e8f0 !important;
+    box-shadow: none !important;
+  }
+
+  /* Pure text nav links — zero pills, zero icons, zero clipping */
+  .xuper-topbar .xuper-sidebar {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    gap: 20px !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-icon,
+  .xuper-topbar .xuper-sidebar .side-count,
+  .xuper-topbar .xuper-sidebar .mobile-dock-item,
+  .xuper-topbar .xuper-sidebar .mobile-more-button,
+  .xuper-topbar .xuper-sidebar .side-item[data-section="kids"],
+  .xuper-topbar .xuper-sidebar .side-item[data-section="explore"],
+  .xuper-topbar .xuper-sidebar .side-item[data-section="history"] {
+    display: none !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item {
+    position: relative !important;
+    height: 40px !important;
+    padding: 0 2px !important;
+    border-radius: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: rgba(241, 245, 249, 0.72) !important;
+    font-size: 0.87rem !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.005em !important;
+    transition: color 0.18s ease !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item:hover {
+    background: transparent !important;
+    color: #ffffff !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item.active-section {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item.active-section::after {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 4px !important;
+    height: 2px !important;
+    border-radius: 999px !important;
+    background: #ffffff !important;
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.55) !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item:focus-visible,
+  .xuper-topbar .xuper-sidebar .side-item.tv-focused {
+    outline: none !important;
+    box-shadow: none !important;
+    color: #ffffff !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item:focus-visible::after,
+  .xuper-topbar .xuper-sidebar .side-item.tv-focused::after {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 4px !important;
+    height: 2px !important;
+    border-radius: 999px !important;
+    background: #62e1ff !important;
+  }
+
+  /* "Más ▾" Dropdown */
+  .desktop-more-wrap {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    margin-left: -6px !important;
+    margin-right: auto !important;
+    flex-shrink: 0 !important;
+  }
+
+  .desktop-more-btn {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+    height: 40px !important;
+    padding: 0 4px !important;
+    border: none !important;
+    background: transparent !important;
+    color: rgba(241, 245, 249, 0.72) !important;
+    font-size: 0.87rem !important;
+    font-weight: 500 !important;
+    cursor: pointer !important;
+    transition: color 0.18s ease !important;
+  }
+
+  .desktop-more-btn:hover,
+  .desktop-more-btn[aria-expanded="true"],
+  .desktop-more-btn.has-active {
+    color: #ffffff !important;
+  }
+
+  .desktop-more-btn.has-active {
+    font-weight: 700 !important;
+  }
+
+  .desktop-more-btn.has-active::after {
+    content: "" !important;
+    position: absolute !important;
+    left: 4px !important;
+    right: 4px !important;
+    bottom: 4px !important;
+    height: 2px !important;
+    border-radius: 999px !important;
+    background: #ffffff !important;
+  }
+
+  .desktop-more-chevron {
+    width: 17px !important;
+    height: 17px !important;
+    fill: currentColor !important;
+    transition: transform 0.2s ease !important;
+  }
+
+  .desktop-more-btn[aria-expanded="true"] .desktop-more-chevron {
+    transform: rotate(180deg) !important;
+  }
+
+  .desktop-more-menu {
+    position: absolute !important;
+    top: calc(100% + 8px) !important;
+    left: -8px !important;
+    min-width: 168px !important;
+    padding: 6px !important;
+    border-radius: 12px !important;
+    background: rgba(14, 17, 26, 0.96) !important;
+    backdrop-filter: blur(20px) !important;
+    -webkit-backdrop-filter: blur(20px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    z-index: 120 !important;
+  }
+
+  .desktop-more-menu.hidden {
+    display: none !important;
+  }
+
+  .desktop-more-item {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    padding: 9px 12px !important;
+    border: none !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    color: rgba(226, 232, 240, 0.85) !important;
+    font-size: 0.85rem !important;
+    font-weight: 500 !important;
+    text-align: left !important;
+    cursor: pointer !important;
+    transition: background 0.15s ease, color 0.15s ease !important;
+  }
+
+  .desktop-more-item:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+  }
+
+  .desktop-more-item.active-section {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+  }
+
+  /* Minimalist Right Controls */
+  .xuper-topbar .topbar-right {
+    gap: 6px !important;
+  }
+
+  /* Expandable Minimalist Search */
+  .xuper-topbar .search-box-wrap {
+    flex: 0 0 auto !important;
+    width: 38px !important;
+    min-width: 0 !important;
+    max-width: 38px !important;
+    height: 38px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    overflow: hidden !important;
+    border-radius: 999px !important;
+    transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), max-width 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .xuper-topbar .search-box-wrap.search-open,
+  .xuper-topbar .search-box-wrap:focus-within {
+    width: 245px !important;
+    max-width: 245px !important;
+  }
+
+  .desktop-search-toggle {
+    position: absolute !important;
+    left: 0 !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    z-index: 2 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 38px !important;
+    height: 38px !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: rgba(241, 245, 249, 0.85) !important;
+    cursor: pointer !important;
+    transition: background 0.16s ease, color 0.16s ease !important;
+  }
+
+  .desktop-search-toggle:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+  }
+
+  .desktop-search-toggle svg,
+  .xuper-topbar .nav-stroke-icon {
+    width: 19px !important;
+    height: 19px !important;
+    fill: none !important;
+    stroke: currentColor !important;
+    stroke-width: 1.9 !important;
+    stroke-linecap: round !important;
+    stroke-linejoin: round !important;
+  }
+
+  .xuper-topbar .search-icon-inside {
+    display: none !important;
+  }
+
+  .xuper-topbar .topbar-search {
+    width: 100% !important;
+    height: 36px !important;
+    padding: 0 32px 0 42px !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    transition: opacity 0.2s ease, background 0.2s ease, border-color 0.2s ease !important;
+  }
+
+  .xuper-topbar .search-box-wrap.search-open .topbar-search,
+  .xuper-topbar .search-box-wrap:focus-within .topbar-search {
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    background: rgba(15, 19, 30, 0.9) !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: none !important;
+  }
+
+  /* Borderless minimalist icon buttons (Mi Lista & Listas M3U) */
+  .xuper-topbar .pill-btn:not(.profile-switcher-btn):not(.app-update-btn),
+  .xuper-topbar .icon-circle-btn {
+    position: relative !important;
+    width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: rgba(241, 245, 249, 0.82) !important;
+    transform: none !important;
+  }
+
+  .xuper-topbar .pill-btn:not(.profile-switcher-btn):not(.app-update-btn) > span,
+  .xuper-topbar .icon-circle-btn > span {
+    display: none !important;
+  }
+
+  .xuper-topbar .pill-btn:not(.profile-switcher-btn):not(.app-update-btn) .ui-icon,
+  .xuper-topbar .icon-circle-btn .ui-icon {
+    width: 19px !important;
+    height: 19px !important;
+  }
+
+  .xuper-topbar .pill-btn:not(.profile-switcher-btn):not(.app-update-btn):hover,
+  .xuper-topbar .icon-circle-btn:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #ffffff !important;
+    transform: none !important;
+  }
+
+  /* Clean Netflix-Style Profile Avatar Button */
+  .xuper-topbar .profile-switcher-btn {
+    height: 38px !important;
+    padding: 3px 4px 3px 3px !important;
+    gap: 4px !important;
+    margin-left: 4px !important;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    color: rgba(241, 245, 249, 0.82) !important;
+  }
+
+  .xuper-topbar .profile-switcher-btn .profile-btn-name {
+    display: none !important;
+  }
+
+  .xuper-topbar .profile-switcher-btn:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    transform: none !important;
+  }
+
+  .xuper-topbar .profile-btn-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 7px !important;
+    overflow: hidden !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.14) !important;
+    flex-shrink: 0 !important;
+  }
+
+  .xuper-topbar .profile-btn-avatar img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    display: block !important;
+  }
+
+  .xuper-topbar .profile-btn-caret {
+    width: 16px !important;
+    height: 16px !important;
+    fill: currentColor !important;
+    opacity: 0.78 !important;
+    transition: transform 0.18s ease, opacity 0.18s ease !important;
+  }
+
+  .xuper-topbar .profile-switcher-btn:hover .profile-btn-caret {
+    opacity: 1 !important;
+    transform: translateY(1px) !important;
+  }
+
+  .xuper-topbar .topbar-clock {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1120px) and (min-width: 641px) {
+  .xuper-topbar {
+    padding: 0 18px !important;
+    gap: 14px !important;
+  }
+
+  .xuper-topbar .xuper-sidebar {
+    gap: 14px !important;
+  }
+
+  .xuper-topbar .profile-switcher-btn .profile-btn-name {
+    display: none !important;
+  }
+
+  .xuper-topbar .profile-switcher-btn {
+    padding: 3px !important;
+    width: 36px !important;
+  }
+}
+
+/* ============================================================================
+   LIVE TV LOADING SPINNER OVERLAY
+   ============================================================================ */
+.live-preview-loader {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 12 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 14px !important;
+  padding: 20px !important;
+  background: radial-gradient(circle at center, rgba(10, 14, 24, 0.72) 0%, rgba(5, 7, 13, 0.88) 100%) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  pointer-events: none !important;
+  transition: opacity 0.2s ease !important;
+}
+
+.live-preview-loader.hidden {
+  display: none !important;
+}
+
+.live-spinner-ring {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 50% !important;
+  border: 3px solid rgba(255, 255, 255, 0.14) !important;
+  border-top-color: #38bdf8 !important;
+  border-right-color: rgba(56, 189, 248, 0.45) !important;
+  animation: liveSpinnerSpin 0.8s linear infinite !important;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.28) !important;
+}
+
+.live-preview-loader.is-error .live-spinner-ring {
+  display: none !important;
+}
+
+.live-preview-loader-text {
+  max-width: 82% !important;
+  text-align: center !important;
+  font-size: 0.9rem !important;
+  font-weight: 600 !important;
+  color: #f1f5f9 !important;
+  letter-spacing: -0.01em !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7) !important;
+}
+
+.live-preview-loader.is-error .live-preview-loader-text {
+  color: #fca5a5 !important;
+}
+
+@keyframes liveSpinnerSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ============================================================================
+   LIVE TV CINEMA REDESIGN (Apple TV / YouTube TV / Max Minimalist Guide)
+   ============================================================================ */
+.live-stroke-icon {
+  width: 17px !important;
+  height: 17px !important;
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 2 !important;
+  stroke-linecap: round !important;
+  stroke-linejoin: round !important;
+}
+
+.live-pulse-dot {
+  display: inline-block !important;
+  width: 7px !important;
+  height: 7px !important;
+  border-radius: 50% !important;
+  background: #ef4444 !important;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.85) !important;
+  margin-right: 6px !important;
+  animation: livePulse 1.6s ease-in-out infinite !important;
+}
+
+@keyframes livePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+#live-tv-panel .live-preview-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  top: 14px !important;
+  left: 14px !important;
+  right: auto !important;
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+  background: rgba(9, 11, 17, 0.76) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  color: #f8fafc !important;
+  font-size: 0.68rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.08em !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4) !important;
+}
+
+@media (min-width: 901px) {
+  #live-tv-panel.live-tv-panel:not(.hidden) {
+    grid-template-columns: minmax(0, 1.68fr) minmax(320px, 380px) !important;
+    gap: 20px !important;
+    padding: 10px 8px 28px !important;
+    align-items: stretch !important;
+  }
+
+  #live-tv-panel .live-tv-left {
+    gap: 14px !important;
+  }
+
+  /* Unified Player + Dock Bar Cinema Card */
+  #live-tv-panel .live-preview-stage {
+    border-radius: 16px 16px 0 0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-bottom: none !important;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  #live-tv-panel .live-dock-bar {
+    margin-top: -14px !important;
+    padding: 13px 18px !important;
+    border-radius: 0 0 16px 16px !important;
+    background: rgba(13, 16, 24, 0.96) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4) !important;
+  }
+
+  #live-tv-panel .live-now-playing .chip-num {
+    padding: 4px 9px !important;
+    border-radius: 7px !important;
+    background: rgba(255, 255, 255, 0.09) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #e2e8f0 !important;
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  #live-tv-panel #live-now-name {
+    font-size: 1.02rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.015em !important;
+  }
+
+  #live-tv-panel .live-dock-actions {
+    gap: 6px !important;
+  }
+
+  #live-tv-panel .live-dock-actions .page-nav-btn {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid transparent !important;
+    color: rgba(241, 245, 249, 0.84) !important;
+  }
+
+  #live-tv-panel .live-dock-actions .page-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.14) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #ffffff !important;
+    transform: translateY(-1px) !important;
+  }
+
+  #live-tv-panel .live-dock-actions #btn-live-fav.is-fav {
+    color: #fbbf24 !important;
+    background: rgba(251, 191, 36, 0.14) !important;
+  }
+
+  #live-tv-panel .live-dock-actions #btn-live-full {
+    background: #ffffff !important;
+    border-color: #ffffff !important;
+    color: #090b11 !important;
+    margin-left: 4px !important;
+  }
+
+  #live-tv-panel .live-dock-actions #btn-live-full:hover {
+    background: #e2e8f0 !important;
+    border-color: #e2e8f0 !important;
+    color: #090b11 !important;
+  }
+
+  /* Sleek Single-Row Category Ribbon (no clunky tag-cloud box) */
+  #live-tv-panel .live-cats-box {
+    padding: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    border: none !important;
+  }
+
+  #live-tv-panel .live-cats-header {
+    margin-bottom: 8px !important;
+    padding: 0 2px !important;
+    font-size: 0.76rem !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.07em !important;
+    color: rgba(148, 163, 184, 0.8) !important;
+  }
+
+  #live-tv-panel .live-cats-bar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    max-height: none !important;
+    padding: 2px 0 8px !important;
+    gap: 8px !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent !important;
+  }
+
+  #live-tv-panel .live-cats-bar .filter-pill {
+    flex-shrink: 0 !important;
+    height: 34px !important;
+    padding: 0 14px !important;
+    border-radius: 999px !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: rgba(226, 232, 240, 0.78) !important;
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    white-space: nowrap !important;
+  }
+
+  #live-tv-panel .live-cats-bar .filter-pill:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+  }
+
+  #live-tv-panel .live-cats-bar .filter-pill.active-filter {
+    background: #ffffff !important;
+    border-color: #ffffff !important;
+    color: #090b11 !important;
+    font-weight: 700 !important;
+    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.16) !important;
+  }
+
+  /* Obsidian Channel Guide Panel */
+  #live-tv-panel .live-tv-right {
+    border-radius: 16px !important;
+    background: rgba(12, 15, 23, 0.92) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    max-height: calc(100vh - 110px) !important;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45) !important;
+  }
+
+  #live-tv-panel .live-list-header {
+    padding: 15px 16px 13px !important;
+    background: transparent !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  }
+
+  #live-tv-panel #live-list-title {
+    font-size: 0.9rem !important;
+    font-weight: 700 !important;
+    color: #f8fafc !important;
+    letter-spacing: -0.01em !important;
+  }
+
+  #live-tv-panel .live-channel-search {
+    height: 36px !important;
+    padding: 0 14px !important;
+    border-radius: 10px !important;
+    background: rgba(255, 255, 255, 0.05) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
+    font-size: 0.83rem !important;
+  }
+
+  #live-tv-panel .live-channel-search:focus {
+    border-color: rgba(255, 255, 255, 0.28) !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+  }
+
+  #live-tv-panel .live-channels-list {
+    padding: 8px !important;
+    gap: 3px !important;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent !important;
+  }
+
+  #live-tv-panel .live-row-item {
+    padding: 9px 11px !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    color: rgba(226, 232, 240, 0.84) !important;
+  }
+
+  #live-tv-panel .live-row-item:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: transparent !important;
+    color: #ffffff !important;
+  }
+
+  #live-tv-panel .live-row-item.is-current-live,
+  #live-tv-panel .live-row-item.tv-focused {
+    background: rgba(255, 255, 255, 0.11) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    box-shadow: inset 3px 0 0 #ef4444 !important;
+  }
+
+  #live-tv-panel .live-row-num {
+    min-width: 24px !important;
+    font-size: 0.73rem !important;
+    font-weight: 700 !important;
+    color: rgba(148, 163, 184, 0.72) !important;
+    font-variant-numeric: tabular-nums !important;
+  }
+
+  #live-tv-panel .live-row-item.is-current-live .live-row-num {
+    color: #ffffff !important;
+  }
+
+  #live-tv-panel .live-row-logo {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.07) !important;
+    padding: 4px !important;
+  }
+
+  #live-tv-panel .live-row-title {
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+  }
+}
+
+
+
+
+

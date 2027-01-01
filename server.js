@@ -15,6 +15,13 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
 
+process.on('uncaughtException', (err) => {
+  console.error('[server] uncaughtException (kept alive):', err && err.message ? err.message : err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] unhandledRejection (kept alive):', reason && reason.message ? reason.message : reason);
+});
+
 const winFfmpeg = path.join(__dirname, 'bin', 'ffmpeg.exe');
 if (fs.existsSync(winFfmpeg)) {
   process.env.XUPER_FFMPEG_PATH = winFfmpeg;
@@ -30,8 +37,12 @@ const service = createService();
  * la máquina. */
 let proxyModule = null;
 let relayModule = null;
+let youtubeModule = null;
+let spotifyModule = null;
 try { proxyModule = require('./service/proxy'); } catch { /* opcional */ }
 try { relayModule = require('./service/ffmpeg-relay'); } catch { /* opcional */ }
+try { youtubeModule = require('./service/youtube'); } catch { /* opcional */ }
+try { spotifyModule = require('./service/spotify'); } catch { /* opcional */ }
 
 const UI_ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 8080;
@@ -275,6 +286,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     res.setHeader('Access-Control-Allow-Origin', effectiveOrigin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
   }
 
   if (req.method === 'OPTIONS') {
@@ -294,6 +306,24 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Bad request');
     return;
+  }
+
+  // 0. YouTube OAuth 2.0 + Data API + Búsqueda pública: /api/youtube/*
+  if (parsedUrl.pathname.startsWith('/api/youtube/') && youtubeModule && typeof youtubeModule.handleYoutubeRoute === 'function') {
+    const handled = await youtubeModule.handleYoutubeRoute(req, res, parsedUrl, {
+      publicOrigin,
+      isPrivilegedAuthorized: (r) => isLoopback(r) || tokenMatches(r)
+    });
+    if (handled) return;
+  }
+
+  // 0b. Spotify OAuth 2.0 + Web API: /api/spotify/*
+  if (parsedUrl.pathname.startsWith('/api/spotify/') && spotifyModule && typeof spotifyModule.handleSpotifyRoute === 'function') {
+    const handled = await spotifyModule.handleSpotifyRoute(req, res, parsedUrl, {
+      publicOrigin,
+      isPrivilegedAuthorized: (r) => isLoopback(r) || tokenMatches(r)
+    });
+    if (handled) return;
   }
 
   // 1. Endpoint RPC del servicio Xuper/Magis: POST /api/service
@@ -372,30 +402,63 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 1b. Proxy ligero de imágenes con Referer (para portadas de AnimeFLV)
+  // 1b. Proxy ligero de imágenes con caché en disco (AnimeFLV, TMDB y CDNs de portadas)
   if (parsedUrl.pathname === '/api/img' && req.method === 'GET') {
     const targetUrl = String(parsedUrl.searchParams.get('url') || '');
-    if (!/^https:\/\/animeflv\.or\.at\//i.test(targetUrl)) {
+    const allowedImgHost = /^https?:\/\/(?:animeflv\.or\.at|image\.tmdb\.org|m\.media-amazon\.com|[^/]*\.(?:cloudfront\.net|cachefly\.net|kyalbhxgw\.com|swzablvpm\.com|m3x8o50te\.com|qnrgmzpcw\.com|faolmbghu\.com))\//i.test(targetUrl);
+    if (!allowedImgHost) {
       res.writeHead(400);
       res.end('Bad image url');
       return;
     }
     try {
-      const imgRes = await fetch(targetUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36',
-          'Referer': 'https://animeflv.or.at/'
+      const cacheDir = path.join(__dirname, '.cache', 'img-cache');
+      const key = crypto.createHash('sha1').update(targetUrl).digest('hex');
+      const dataPath = path.join(cacheDir, `${key}.bin`);
+      const metaPath = path.join(cacheDir, `${key}.ct`);
+      const maxAgeMs = 7 * 24 * 60 * 60 * 1000;
+
+      if (fs.existsSync(dataPath) && fs.existsSync(metaPath)) {
+        const st = fs.statSync(dataPath);
+        if (Date.now() - st.mtimeMs < maxAgeMs && st.size > 0) {
+          const ct = fs.readFileSync(metaPath, 'utf8').trim() || 'image/jpeg';
+          res.writeHead(200, {
+            'Content-Type': ct,
+            'Cache-Control': 'public, max-age=604800, immutable',
+            'X-Img-Cache': 'HIT'
+          });
+          fs.createReadStream(dataPath).pipe(res);
+          return;
         }
+      }
+
+      const fetchHeaders = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36'
+      };
+      if (/animeflv\.or\.at/i.test(targetUrl)) fetchHeaders.Referer = 'https://animeflv.or.at/';
+      const imgRes = await fetch(targetUrl, {
+        headers: fetchHeaders,
+        signal: AbortSignal.timeout(8000)
       });
       if (!imgRes.ok) {
         res.writeHead(imgRes.status);
         res.end();
         return;
       }
+      const ct = imgRes.headers.get('content-type') || 'image/jpeg';
       const buf = Buffer.from(await imgRes.arrayBuffer());
+      if (buf.length > 0 && buf.length <= 6 * 1024 * 1024) {
+        fs.promises.mkdir(cacheDir, { recursive: true })
+          .then(() => Promise.all([
+            fs.promises.writeFile(dataPath, buf),
+            fs.promises.writeFile(metaPath, ct)
+          ]))
+          .catch(() => {});
+      }
       res.writeHead(200, {
-        'Content-Type': imgRes.headers.get('content-type') || 'image/jpeg',
-        'Cache-Control': 'public, max-age=86400'
+        'Content-Type': ct,
+        'Cache-Control': 'public, max-age=604800, immutable',
+        'X-Img-Cache': 'MISS'
       });
       res.end(buf);
     } catch (e) {
@@ -457,7 +520,9 @@ const server = http.createServer(async (req, res) => {
           });
           return;
         }
+        if (res.socket) res.socket.setNoDelay(true);
         res.writeHead(upRes.statusCode || 200, outHeaders);
+        res.flushHeaders();
         upRes.pipe(res);
       }
     );
@@ -518,9 +583,11 @@ const server = http.createServer(async (req, res) => {
 
     const ext = path.extname(safePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const isAppCode = ext === '.html' || ext === '.js' || ext === '.css' || ext === '.json';
     res.writeHead(200, {
       'Content-Type': contentType,
-      'Cache-Control': 'no-cache'
+      'Cache-Control': isAppCode ? 'no-store, no-cache, must-revalidate, max-age=0' : 'public, max-age=3600',
+      ...(isAppCode ? { Pragma: 'no-cache', Expires: '0' } : {})
     });
     if (req.method === 'HEAD') {
       res.end();

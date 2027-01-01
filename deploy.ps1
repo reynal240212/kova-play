@@ -117,7 +117,7 @@ try {
 
     Write-Host ""
     Write-Host "Listo. Render desplegara este commit en unos 15-60 s." -ForegroundColor Green
-    Write-Host "Web: https://xuper-tv-pro.onrender.com" -ForegroundColor Green
+    Write-Host "Web: https://kova-play.onrender.com" -ForegroundColor Green
     Write-Host "Recuerda hacer Ctrl+F5 para saltar la cache del navegador." -ForegroundColor DarkGray
 }
 finally {

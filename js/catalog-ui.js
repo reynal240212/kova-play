@@ -10,10 +10,15 @@
     series: "Series",
     kids: "Infantil",
     anime: "Anime",
+    docs: "Documentales",
+    novels: "Novelas",
+    collections: "Colecciones y Listas",
     sports: "Deportes",
     explore: "Explorar Todo",
     history: "Historial",
-    favorites: "Mis Favoritos"
+    favorites: "Mis Favoritos",
+    youtube: "YouTube",
+    spotify: "Spotify"
   };
 
   function classifyChannelSection(ch) {
@@ -53,6 +58,23 @@
         return guardProfile(state.historyIds
           .map((id) => state.allChannels.find((c) => c.id === id))
           .filter(Boolean));
+      case "docs":
+        return guardProfile(state.allChannels.filter((c) => {
+          if (!c.isVod) return false;
+          if (c.section === "docs") return true;
+          const gs = Array.isArray(c.genres) ? c.genres.join(" ").toLowerCase() : "";
+          const rowTxt = String(c.row || "").toLowerCase();
+          return /documental/i.test(gs) || /documental/i.test(rowTxt);
+        }));
+      case "novels":
+        return guardProfile(state.allChannels.filter((c) => {
+          if (!c.isVod) return false;
+          if (c.section === "novels") return true;
+          const txt = `${c.row || ""} ${c.name || ""} ${(c.genres || []).join(" ")}`.toLowerCase();
+          return /novela|telenovela|dorama|k-drama|drama coreano/i.test(txt);
+        }));
+      case "collections":
+        return guardProfile(state.allChannels.filter((c) => c.isVod));
       case "explore":
         return guardProfile([...state.allChannels]);
       default: {
@@ -274,17 +296,26 @@
 
     if (state.searchQuery) {
       const normalizeQ = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+      const STOP_WORDS = new Set(["el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "y", "e", "o", "en", "the", "a", "an", "of", "and"]);
       const q = state.searchQuery;
       const qNorm = normalizeQ(q);
-      const qCompact = qNorm.replace(/\s+/g, "");
+      const qStripped = qNorm.replace(/^(?:el|la|los|las|un|una|unos|unas|the|a|an)\s+/, "").trim();
+      const qCompact = (qStripped || qNorm).replace(/\s+/g, "");
+      const qTokens = qNorm.split(/\s+/).filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
       const matchesQuery = (c) => {
         const fields = [c.name, c.alias, c.group, c.actors, c.director, ...(Array.isArray(c.genres) ? c.genres : [])].filter(Boolean);
+        let combinedNorm = "";
         for (const f of fields) {
           const low = String(f).toLowerCase();
           if (low.includes(q)) return true;
           const norm = normalizeQ(f);
           if (qNorm && norm.includes(qNorm)) return true;
+          if (qStripped && qStripped.length >= 3 && norm.includes(qStripped)) return true;
           if (qCompact.length >= 3 && norm.replace(/\s+/g, "").includes(qCompact)) return true;
+          combinedNorm += " " + norm;
+        }
+        if (qTokens.length >= 2 && qTokens.every((t) => combinedNorm.includes(t))) {
+          return true;
         }
         return Boolean(c.number && String(c.number) === q);
       };
@@ -581,15 +612,46 @@
             heroCarouselIdx = ((nextIdx % heroCarouselItems.length) + heroCarouselItems.length) % heroCarouselItems.length;
             const item = heroCarouselItems[heroCarouselIdx];
             if (!item) return;
-            const bgUrl = item.backdrop || item.poster || CINEMA_BACKDROPS[0];
+            const isPortraitPhone = window.innerHeight > window.innerWidth && window.innerWidth <= 720;
+            const bgUrl = (isPortraitPhone ? (item.poster || item.backdrop) : (item.backdrop || item.poster)) || CINEMA_BACKDROPS[0];
             heroEl.classList.add("is-hero-switching");
             heroEl.style.backgroundImage = `url("${String(bgUrl).replace(/"/g, '\\"')}")`;
+            const ambientPalettes = [
+              "rgba(18, 58, 78, 0.92)",
+              "rgba(24, 42, 86, 0.92)",
+              "rgba(46, 30, 74, 0.90)",
+              "rgba(20, 62, 66, 0.92)",
+              "rgba(58, 28, 44, 0.90)"
+            ];
+            document.documentElement.style.setProperty(
+              "--kova-ambient-top",
+              ambientPalettes[heroCarouselIdx % ambientPalettes.length]
+            );
             if (kindEl) kindEl.textContent = item.isVod ? (item.kind || "ESTRENO").toUpperCase() : "EN VIVO";
             if (scoreEl) scoreEl.textContent = `${item.score ? `★ ${item.score}` : "DESTACADO"}${item.year ? ` • ${item.year}` : ""}`;
             if (titleEl) titleEl.textContent = item.name || "";
-            if (synEl) synEl.textContent = item.synopsis || item.group || "Disponible en reproducción HD.";
+            if (synEl) {
+              if (isPortraitPhone) {
+                const kindWord = item.isSeries ? "Serie" : (item.isVod ? "Película" : "En vivo");
+                const tagList = [kindWord]
+                  .concat(Array.isArray(item.genres) ? item.genres.slice(0, 3) : (item.group ? [item.group] : []))
+                  .filter(Boolean);
+                synEl.textContent = tagList.join("  •  ");
+              } else {
+                synEl.textContent = item.synopsis || item.group || "Disponible en reproducción HD.";
+              }
+            }
             const globalIdx = Math.max(0, state.filteredChannels.indexOf(item));
+            heroEl.onclick = (e) => {
+              if (e && e.target && e.target.closest("button")) return;
+              if (typeof openDetailModal === "function") openDetailModal(item, globalIdx);
+            };
             if (btnWatch) {
+              if (isPortraitPhone) {
+                btnWatch.textContent = item.isSeries ? "Reproducir serie" : "Reproducir película";
+              } else {
+                btnWatch.textContent = "Reproducir ahora";
+              }
               btnWatch.onclick = (e) => {
                 if (e) e.stopPropagation();
                 state.detailItem = item;
@@ -599,13 +661,31 @@
               };
             }
             if (btnInfo) {
-              btnInfo.onclick = (e) => {
-                if (e) e.stopPropagation();
-                state.detailItem = item;
-                state.detailGlobalIndex = globalIdx;
-                if (item.isPortalVod || item.isVod) openDetailModal(item, globalIdx);
-                else openPlayer(globalIdx);
-              };
+              if (isPortraitPhone) {
+                const syncHeroFavLabel = () => {
+                  const isFav = Array.isArray(state.favorites) && state.favorites.includes(item.id);
+                  btnInfo.textContent = isFav ? "✓  En mi lista" : "+  Mi lista";
+                };
+                syncHeroFavLabel();
+                btnInfo.onclick = (e) => {
+                  if (e) e.stopPropagation();
+                  if (typeof toggleChannelFavorite === "function") {
+                    toggleChannelFavorite(item.id);
+                    syncHeroFavLabel();
+                  } else if (typeof openDetailModal === "function") {
+                    openDetailModal(item, globalIdx);
+                  }
+                };
+              } else {
+                btnInfo.textContent = "Más detalles";
+                btnInfo.onclick = (e) => {
+                  if (e) e.stopPropagation();
+                  state.detailItem = item;
+                  state.detailGlobalIndex = globalIdx;
+                  if (item.isPortalVod || item.isVod) openDetailModal(item, globalIdx);
+                  else openPlayer(globalIdx);
+                };
+              }
             }
             if (dotsEl) {
               dotsEl.querySelectorAll("button").forEach((dot, dIdx) => {
@@ -620,6 +700,7 @@
           const startHeroAutoRotate = () => {
             stopHeroAutoRotate();
             if (heroCarouselItems.length <= 1) return;
+            const rotateMs = document.documentElement.classList.contains("is-tv-lite") ? 14000 : 7500;
             heroAutoTimer = setInterval(() => {
               const modalOpen =
                 (dom.playerOverlay && !dom.playerOverlay.classList.contains("hidden")) ||
@@ -627,7 +708,7 @@
               if (!heroHoverPaused && !modalOpen && !document.hidden) {
                 applyHeroSlide(heroCarouselIdx + 1);
               }
-            }, 7500);
+            }, rotateMs);
           };
 
           if (controlsEl) {
@@ -706,15 +787,20 @@
 
     const useNetflixRows =
       Boolean(dom.netflixRows) &&
-      state.viewMode !== "grid" &&
-      state.currentPage === 0 &&
-      !state.searchQuery &&
-      state.activeGenre === "ALL" &&
-      state.activeYear === "ALL" &&
-      state.sortBy === "default" &&
-      state.currentSection !== "tv" &&
-      state.currentSection !== "history" &&
-      total >= 8;
+      (
+        (state.currentSection === "collections" && !state.searchQuery) ||
+        (
+          state.viewMode !== "grid" &&
+          state.currentPage === 0 &&
+          !state.searchQuery &&
+          state.activeGenre === "ALL" &&
+          state.activeYear === "ALL" &&
+          state.sortBy === "default" &&
+          state.currentSection !== "tv" &&
+          state.currentSection !== "history" &&
+          total >= 8
+        )
+      );
 
     if (useNetflixRows) {
       dom.channelGrid.classList.add("hidden");
@@ -1145,6 +1231,11 @@
     dom.netflixRows.innerHTML = "";
     dom.netflixRows.classList.remove("hidden");
 
+    if (state.currentSection === "collections" && typeof window.renderCollectionsAndListsSection === "function") {
+      window.renderCollectionsAndListsSection(dom.netflixRows);
+      return;
+    }
+
     if (state.currentSection === "sports") {
       renderSportsSubNav(dom.netflixRows);
       ensureSportsLiveAutoRefresh();
@@ -1450,6 +1541,11 @@
   }
 
   function appendMoreCardsToGrid(batchSize = 16) {
+    const isNetflixRowsActive = dom.netflixRows && !dom.netflixRows.classList.contains("hidden");
+    if (isNetflixRowsActive || !dom.channelGrid || dom.channelGrid.classList.contains("hidden")) {
+      return;
+    }
+
     const total = state.filteredChannels.length;
     if (state.renderedEndIdx >= total) {
       if (!state.searchQuery && typeof window.loadMoreRemoteCatalogForSection === "function") {
@@ -1460,7 +1556,7 @@
 
     const startGlobal = state.renderedEndIdx;
     const nextEndGlobal = Math.min(startGlobal + batchSize, total);
-    const currentCardsInDom = getZoneElements("grid").length;
+    const currentCardsInDom = dom.channelGrid.querySelectorAll('.focusable[data-zone="grid"]').length;
 
     if (currentCardsInDom >= 140) {
       handlePageFlip(1);
@@ -1516,6 +1612,8 @@
     if (dom.contentScroll) {
       dom.contentScroll.addEventListener("scroll", () => {
         if (state.currentSection === "tv" && !state.searchQuery) return;
+        const isNetflixRowsActive = dom.netflixRows && !dom.netflixRows.classList.contains("hidden");
+        if (isNetflixRowsActive || !dom.channelGrid || dom.channelGrid.classList.contains("hidden")) return;
         const el = dom.contentScroll;
         if (el.scrollTop + el.clientHeight >= el.scrollHeight - 120) {
           appendMoreCardsToGrid(16);
