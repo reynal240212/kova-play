@@ -583,9 +583,18 @@
         total > 0;
       if (showHero) {
         const heroCandidates = state.filteredChannels.filter((c) => c.isVod && (c.poster || c.backdrop));
-        // El orden del portal remoto puede cambiar entre recargas. Elegir por
-        // prioridad/puntuación evita que el hero salte aleatoriamente.
+        // Priorizar títulos con backdrop HD real (evitar miniaturas .webp de lamovie.org
+        // o pósters verticales estirados en el banner principal).
+        const hasHiResBackdrop = (c) => {
+          const u = String((c && c.backdrop) || "");
+          if (!u) return false;
+          if (c.poster && u === c.poster) return false;
+          if (/lamovie\.org/i.test(u)) return false;
+          return true;
+        };
         heroCandidates.sort((a, b) => {
+          const hiResDiff = Number(hasHiResBackdrop(b)) - Number(hasHiResBackdrop(a));
+          if (hiResDiff !== 0) return hiResDiff;
           const featuredDiff = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
           if (featuredDiff !== 0) return featuredDiff;
           const scoreDiff = (parseFloat(b.score) || 0) - (parseFloat(a.score) || 0);
