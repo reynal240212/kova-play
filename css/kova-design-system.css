@@ -349,7 +349,158 @@ body {
   }
 }
 
-/* 7. TV Lite & Reduced Motion Performance Guard */
+/* 7. Unified KOVA PLAY Button System (Primary, Glass, Circular, Danger) */
+button,
+.player-btn,
+.page-nav-btn,
+.preset-btn,
+.detail-nf-circle-btn,
+.hero-nav-arrow {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Primary CTA Buttons */
+.player-btn-orange,
+.detail-nf-play,
+.page-nav-btn-accent,
+.live-loader-btn.is-accent {
+  background: var(--kova-gradient) !important;
+  color: #04101f !important;
+  border: 1px solid rgba(103, 232, 249, 0.55) !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.01em !important;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s ease,
+    filter 0.18s ease !important;
+}
+
+.player-btn-orange:hover,
+.detail-nf-play:hover,
+.page-nav-btn-accent:hover,
+.live-loader-btn.is-accent:hover,
+.player-btn-orange.tv-focused,
+.detail-nf-play.tv-focused,
+.page-nav-btn-accent.tv-focused {
+  background: var(--kova-gradient-hover) !important;
+  transform: translateY(-1.5px) !important;
+  box-shadow: 0 12px 28px rgba(56, 214, 255, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+}
+
+.player-btn-orange:active,
+.detail-nf-play:active,
+.page-nav-btn-accent:active,
+#btn-hero-watch:active {
+  transform: scale(0.97) !important;
+}
+
+/* Secondary & Frosted Glass Buttons */
+.player-btn:not(.player-btn-orange):not(.detail-nf-play):not(.player-btn-danger):not(.player-icon-btn),
+.player-btn-secondary,
+.page-nav-btn:not(.page-nav-btn-accent),
+.preset-btn,
+.osd-back-btn,
+.live-loader-btn:not(.is-accent) {
+  background: rgba(15, 23, 42, 0.72) !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease !important;
+}
+
+.preset-btn {
+  border-radius: 12px !important;
+}
+
+.player-btn:not(.player-btn-orange):not(.detail-nf-play):not(.player-btn-danger):not(.player-icon-btn):hover,
+.player-btn-secondary:hover,
+.page-nav-btn:not(.page-nav-btn-accent):hover,
+.preset-btn:hover,
+.osd-back-btn:hover,
+.live-loader-btn:not(.is-accent):hover,
+.player-btn-secondary.tv-focused,
+.page-nav-btn:not(.page-nav-btn-accent).tv-focused,
+.preset-btn.tv-focused {
+  background: rgba(37, 99, 235, 0.22) !important;
+  border-color: rgba(56, 214, 255, 0.48) !important;
+  color: #ffffff !important;
+  transform: translateY(-1.5px) !important;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+.player-btn:active,
+.page-nav-btn:active,
+.preset-btn:active,
+.osd-back-btn:active {
+  transform: scale(0.97) !important;
+}
+
+/* Circular Icon Buttons */
+.detail-nf-circle-btn,
+.detail-nf-close,
+.detail-nf-mute,
+.hero-nav-arrow,
+.player-icon-btn,
+.desktop-search-toggle {
+  background: rgba(12, 18, 32, 0.74) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease !important;
+}
+
+.detail-nf-circle-btn:hover,
+.detail-nf-close:hover,
+.detail-nf-mute:hover,
+.hero-nav-arrow:hover,
+.player-icon-btn:hover,
+.desktop-search-toggle:hover,
+.detail-nf-circle-btn.tv-focused,
+.detail-nf-close.tv-focused,
+.player-icon-btn.tv-focused {
+  background: rgba(37, 99, 235, 0.28) !important;
+  border-color: rgba(56, 214, 255, 0.55) !important;
+  color: #ffffff !important;
+  transform: scale(1.06) !important;
+  box-shadow: 0 8px 22px rgba(56, 214, 255, 0.28) !important;
+}
+
+.detail-nf-circle-btn:active,
+.detail-nf-close:active,
+.hero-nav-arrow:active,
+.player-icon-btn:active {
+  transform: scale(0.94) !important;
+}
+
+/* Danger Buttons */
+.player-btn-danger {
+  background: rgba(239, 68, 68, 0.18) !important;
+  border: 1px solid rgba(239, 68, 68, 0.45) !important;
+  border-radius: 999px !important;
+  color: #fecaca !important;
+  font-weight: 700 !important;
+  transition: transform 0.16s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.player-btn-danger:hover,
+.player-btn-danger.tv-focused {
+  background: rgba(239, 68, 68, 0.34) !important;
+  border-color: rgba(248, 113, 113, 0.75) !important;
+  color: #ffffff !important;
+  transform: translateY(-1.5px) !important;
+  box-shadow: 0 8px 20px rgba(239, 68, 68, 0.32) !important;
+}
+
+/* 8. TV Lite & Reduced Motion Performance Guard */
 .is-tv-lite #btn-hero-info,
 .is-tv-lite .live-preview-badge,
 .is-tv-lite .xuper-topbar::before,
