@@ -393,14 +393,15 @@
       const sigAlias = normAlias ? tokenSignature(normAlias) : "";
       const candidateKeys = [normKey, normAlias, sigName, sigAlias].filter((k) => k && k.length >= 4);
 
+      const seasonSuffix = parsed.hasExplicitSeason ? `::S${parsed.seasonNumber}` : "";
       let matchedKey = null;
       for (const ck of candidateKeys) {
-        const lookup = `vod::${ck}`;
+        const lookup = `vod::${ck}${seasonSuffix}`;
         if (vodGroups.has(lookup)) { matchedKey = lookup; break; }
         if (aliasToGroupKey.has(lookup)) { matchedKey = aliasToGroupKey.get(lookup); break; }
       }
 
-      const groupKey = matchedKey || `vod::${normKey}`;
+      const groupKey = matchedKey || `vod::${normKey}${seasonSuffix}`;
       if (!vodGroups.has(groupKey)) {
         vodGroups.set(groupKey, {
           baseName: parsed.baseName.replace(/\s*\((?:19|20)\d{2}\)\s*$/, "").trim() || parsed.baseName,
@@ -408,7 +409,7 @@
         });
       }
       for (const ck of candidateKeys) {
-        aliasToGroupKey.set(`vod::${ck}`, groupKey);
+        aliasToGroupKey.set(`vod::${ck}${seasonSuffix}`, groupKey);
       }
 
       vodGroups.get(groupKey).entries.push({
@@ -444,30 +445,7 @@
       const rep = Object.assign({}, grp.entries[0].item);
 
       if (anySeries) {
-        const hasAnyExplicit = grp.entries.some((e) => e.hasExplicitSeason);
-        if (hasAnyExplicit) {
-          rep.name = grp.baseName;
-          rep.alias = grp.baseName;
-          rep.displayBig = grp.baseName.toUpperCase();
-        }
         rep.isSeries = true;
-        const seasonsMap = new Map();
-        let nextSeq = 1;
-        grp.entries.forEach((e) => {
-          if (!e.item.portalId || e.item.isAnimeFlv) return;
-          if (!e.hasExplicitSeason && seasonsMap.size >= 1) return;
-          let sNum = e.hasExplicitSeason ? e.seasonNumber : nextSeq;
-          while (seasonsMap.has(sNum)) sNum++;
-          nextSeq = Math.max(nextSeq, sNum + 1);
-          seasonsMap.set(sNum, {
-            id: e.item.portalId,
-            seasonNumber: sNum,
-            title: `Temporada ${sNum}`
-          });
-        });
-        if (seasonsMap.size > 1) {
-          rep.groupedSeasons = Array.from(seasonsMap.values()).sort((a, b) => a.seasonNumber - b.seasonNumber);
-        }
       }
       // Conservar AMBOS IDs de fuente (Xuper/Magis propio y MovieZone Embed) en una sola carátula sin duplicar
       let magisId = rep.magisPortalId || "";
@@ -502,7 +480,7 @@
     return [...live, ...groupedVod];
   }
 
-  const VOD_CACHE_KEY = "xuper_vod_cache_v2";
+  const VOD_CACHE_KEY = "xuper_vod_cache_v3";
 
   function loadCachedVodCatalog() {
     try {
