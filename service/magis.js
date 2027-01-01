@@ -95,7 +95,7 @@ var crypto = require("crypto"),
   },
   DEVICE_FIXED = {
     loginType: "2",
-    appLanguage: "en",
+    appLanguage: "es",
     hardwareInfo: "ranchu",
     model: "sdk_gphone64_arm64",
     product: "sdk_gphone64_arm64",
@@ -1809,7 +1809,7 @@ function detail(e, r, t) {
           contentId: n,
           type: callType,
           sortType: "0",
-          language: "en",
+          language: "es",
           macAddr: FIXED_MAC,
         },
         function (err, s) {
@@ -2101,16 +2101,16 @@ function xTier(e) {
 }
 function audioTrackPenalty(e) {
   var a = trim((e && (e.audioInfo || e.audio || e.language)) || "").toLowerCase();
-  if (!a) return 0;
+  if (!a) return 100;
   if (/latino|latam|419|\b(?:mx|co|ar|cl|pe|ve|ec|uy|py|bo|do|pr)\b|am[eé]rica latina/.test(a))
     return 0;
-  if (/^(?:es|spa|esp)\b|español|spanish/.test(a)) {
-    if (/españa|espana|castellano|\bes\b/.test(a)) return 400;
-    return 50;
+  if (/^(?:es|spa|esp)\b|español|espanol|spanish/.test(a)) {
+    if (/españa|espana|castellano|\bes-es\b/.test(a)) return 450;
+    return 200;
   }
-  if (/^(?:en|eng|ing)\b|english|ingl[eé]s/.test(a)) return 250;
-  if (/^(?:pt|por|bra)\b|portugu[eé]s|brasil|brazil/.test(a)) return 1500;
-  return 300;
+  if (/^(?:en|eng|ing)\b|english|ingl[eé]s|ingles/.test(a)) return 3500;
+  if (/^(?:pt|por|bra)\b|portugu[eé]s|portugues|brasil|brazil/.test(a)) return 4500;
+  return 3800;
 }
 function xQScore(e) {
   var t = trackHeight(e),
