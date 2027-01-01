@@ -287,8 +287,9 @@
     if (dom.filterBar) dom.filterBar.classList.remove("hidden");
 
     // 1. Si hay texto en el buscador: respetar la sección activa (Películas, Series, Infantil, Anime, Deportes)
-    //    y buscar en todo el catálogo cuando estás en Inicio o Explorar.
-    const scopedSections = ["movies", "series", "kids", "anime", "sports", "favorites", "history"];
+    // Cuando el usuario busca, buscar siempre en todo el catálogo para no ocultar
+    // películas ni series de un anime (ej. Boku no Hero / Nanatsu no Taizai) por estar en otra pestaña.
+    const scopedSections = ["favorites", "history"];
     const searchInActiveSection = Boolean(state.searchQuery && scopedSections.includes(state.currentSection));
     let baseList = state.searchQuery
       ? (searchInActiveSection ? getBaseListForSection(state.currentSection) : [...state.allChannels])
@@ -297,25 +298,50 @@
     if (state.searchQuery) {
       const normalizeQ = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
       const STOP_WORDS = new Set(["el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "al", "y", "e", "o", "en", "the", "a", "an", "of", "and"]);
+      const SEARCH_ALIAS_GROUPS = [
+        ["boku no hero", "my hero academia"],
+        ["nanatsu no taizai", "seven deadly sins", "siete pecados capitales", "los siete pecados"],
+        ["shingeki no kyojin", "attack on titan", "ataque a los titanes", "ataque de los titanes"],
+        ["kimetsu no yaiba", "demon slayer", "guardianes de la noche"],
+        ["saint seiya", "caballeros del zodiaco"],
+        ["captain tsubasa", "supercampeones"],
+        ["fullmetal alchemist", "hagane no renkinjutsushi"],
+        ["spy x family", "spy family"],
+        ["haikyu", "haikyuu"]
+      ];
       const q = state.searchQuery;
       const qNorm = normalizeQ(q);
-      const qStripped = qNorm.replace(/^(?:el|la|los|las|un|una|unos|unas|the|a|an)\s+/, "").trim();
-      const qCompact = (qStripped || qNorm).replace(/\s+/g, "");
-      const qTokens = qNorm.split(/\s+/).filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+      const aliasQueries = [qNorm];
+      for (const grp of SEARCH_ALIAS_GROUPS) {
+        if (grp.some((term) => qNorm.includes(term) || term.includes(qNorm) && qNorm.length >= 4)) {
+          grp.forEach((term) => { if (!aliasQueries.includes(term)) aliasQueries.push(term); });
+        }
+      }
+      const matchSingleQuery = (fields, combinedNorm, targetNorm) => {
+        const qStripped = targetNorm.replace(/^(?:el|la|los|las|un|una|unos|unas|the|a|an)\s+/, "").trim();
+        const qCompact = (qStripped || targetNorm).replace(/\s+/g, "");
+        const qTokens = targetNorm.split(/\s+/).filter((t) => t.length >= 2 && !STOP_WORDS.has(t));
+        for (const f of fields) {
+          const norm = normalizeQ(f);
+          if (targetNorm && norm.includes(targetNorm)) return true;
+          if (qStripped && qStripped.length >= 3 && norm.includes(qStripped)) return true;
+          if (qCompact.length >= 3 && norm.replace(/\s+/g, "").includes(qCompact)) return true;
+        }
+        if (qTokens.length >= 2 && qTokens.every((t) => combinedNorm.includes(t))) {
+          return true;
+        }
+        return false;
+      };
       const matchesQuery = (c) => {
         const fields = [c.name, c.alias, c.group, c.actors, c.director, ...(Array.isArray(c.genres) ? c.genres : [])].filter(Boolean);
         let combinedNorm = "";
         for (const f of fields) {
           const low = String(f).toLowerCase();
           if (low.includes(q)) return true;
-          const norm = normalizeQ(f);
-          if (qNorm && norm.includes(qNorm)) return true;
-          if (qStripped && qStripped.length >= 3 && norm.includes(qStripped)) return true;
-          if (qCompact.length >= 3 && norm.replace(/\s+/g, "").includes(qCompact)) return true;
-          combinedNorm += " " + norm;
+          combinedNorm += " " + normalizeQ(f);
         }
-        if (qTokens.length >= 2 && qTokens.every((t) => combinedNorm.includes(t))) {
-          return true;
+        for (const aq of aliasQueries) {
+          if (matchSingleQuery(fields, combinedNorm, aq)) return true;
         }
         return Boolean(c.number && String(c.number) === q);
       };

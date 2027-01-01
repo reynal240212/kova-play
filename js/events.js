@@ -47,22 +47,41 @@
         ? "https://servidor.tail17d29a.ts.net:8444"
         : "";
 
-      // 1. MovieZone (Películas, Series y Animes) — se pinta al instante sin esperar a AnimeFLV
-      const mzPromise = callLocalXuperService("search", { value: val, pageNum: 1 })
-        .then((res) => {
-          if (mySeq !== remoteSearchSeq || state.searchQuery !== val) return;
-          if (!res || !res.returnValue || !Array.isArray(res.items)) return;
-          const seen = getSeenSet();
-          const added = [];
-          res.items.forEach((raw, idx) => {
-            if (raw && raw.id && !seen.has(String(raw.id))) {
-              seen.add(String(raw.id));
-              added.push(mapDynamicVodItem(raw, idx));
-            }
-          });
-          mergeRemoteSearchResults(added, val);
-        })
-        .catch(() => {});
+      // 1. MovieZone + Portal (incluyendo alias japonés/inglés/español para animes populares)
+      const normVal = String(val || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+      const REMOTE_ALIAS_MAP = [
+        ["boku no hero", "my hero academia"],
+        ["nanatsu no taizai", "seven deadly sins"],
+        ["shingeki no kyojin", "attack on titan"],
+        ["kimetsu no yaiba", "demon slayer"],
+        ["saint seiya", "caballeros del zodiaco"],
+        ["captain tsubasa", "supercampeones"]
+      ];
+      const remoteQueries = [val];
+      for (const pair of REMOTE_ALIAS_MAP) {
+        if (normVal.includes(pair[0]) && !remoteQueries.includes(pair[1])) remoteQueries.push(pair[1]);
+        else if (normVal.includes(pair[1]) && !remoteQueries.includes(pair[0])) remoteQueries.push(pair[0]);
+      }
+
+      const mzPromise = Promise.all(
+        remoteQueries.map((rq) =>
+          callLocalXuperService("search", { value: rq, pageNum: 1 })
+            .then((res) => {
+              if (mySeq !== remoteSearchSeq || state.searchQuery !== val) return;
+              if (!res || !res.returnValue || !Array.isArray(res.items)) return;
+              const seen = getSeenSet();
+              const added = [];
+              res.items.forEach((raw, idx) => {
+                if (raw && raw.id && !seen.has(String(raw.id))) {
+                  seen.add(String(raw.id));
+                  added.push(mapDynamicVodItem(raw, idx));
+                }
+              });
+              mergeRemoteSearchResults(added, val);
+            })
+            .catch(() => {})
+        )
+      );
 
       // 2. AnimeFLV — corre en paralelo y se agrega en cuanto responde
       const animePromise = callLocalXuperService("animeSearch", { query: val })
