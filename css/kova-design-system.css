@@ -55,79 +55,87 @@ body {
 }
 
 /* 2. Hero Typography Legibility & KOVA CTA Buttons (keeps hero image clean) */
-#hero-title {
-  letter-spacing: -0.025em;
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75), 0 1px 4px rgba(0, 0, 0, 0.9);
+html body #home-hero #hero-title {
+  letter-spacing: -0.025em !important;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.78), 0 1px 4px rgba(0, 0, 0, 0.92) !important;
 }
 
-#hero-synopsis {
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.85);
+html body #home-hero #hero-synopsis {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.88) !important;
 }
 
-#btn-hero-watch {
-  background: var(--kova-gradient);
-  color: #04101f;
-  border: 1px solid rgba(103, 232, 249, 0.55);
-  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.38);
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
+html body #home-hero #btn-hero-watch {
+  background: var(--kova-gradient) !important;
+  color: #04101f !important;
+  border: 1px solid rgba(103, 232, 249, 0.6) !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease !important;
 }
 
-#btn-hero-watch:hover,
-#btn-hero-watch:focus-visible {
-  background: var(--kova-gradient-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 14px 32px rgba(56, 214, 255, 0.42);
+html body #home-hero #btn-hero-watch:hover,
+html body #home-hero #btn-hero-watch:focus-visible {
+  background: var(--kova-gradient-hover) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 14px 34px rgba(56, 214, 255, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
-#btn-hero-info {
-  background: rgba(15, 23, 42, 0.62);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #f8fafc;
-  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+html body #home-hero #btn-hero-info {
+  background: rgba(15, 23, 42, 0.72) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(56, 214, 255, 0.28) !important;
+  border-radius: 999px !important;
+  color: #f8fafc !important;
+  font-weight: 700 !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease !important;
 }
 
-#btn-hero-info:hover,
-#btn-hero-info:focus-visible {
-  background: rgba(30, 41, 59, 0.82);
-  border-color: var(--kova-border-active);
-  transform: translateY(-2px);
+html body #home-hero #btn-hero-info:hover,
+html body #home-hero #btn-hero-info:focus-visible {
+  background: rgba(37, 99, 235, 0.28) !important;
+  border-color: rgba(56, 214, 255, 0.58) !important;
+  transform: translateY(-2px) !important;
 }
 
-#home-hero-dots .hero-dot {
-  transition: width 0.22s ease, background-color 0.22s ease, opacity 0.22s ease;
+html body #home-hero-dots .hero-dot {
+  transition: width 0.22s ease, background-color 0.22s ease, opacity 0.22s ease !important;
 }
 
-#home-hero-dots .hero-dot.is-active {
-  background: var(--kova-cyan);
-  box-shadow: 0 0 10px var(--kova-glow);
+html body #home-hero-dots .hero-dot.is-active {
+  background: var(--kova-cyan) !important;
+  box-shadow: 0 0 10px var(--kova-glow) !important;
 }
 
 /* 3. Cards, Carousels & Remote Focus Ring */
-.bento-card,
-.nf-card {
-  border-radius: var(--kova-radius-md);
+html body .bento-card,
+html body .netflix-card,
+html body .nf-card {
+  border-radius: 12px !important;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.22s ease,
-    border-color 0.22s ease;
+    border-color 0.22s ease !important;
 }
 
 @media (hover: hover) {
-  .bento-card:hover,
-  .nf-card:hover {
-    transform: translateY(-4px) scale(1.025);
-    border-color: var(--kova-border-active);
-    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(56, 214, 255, 0.28);
+  html body .bento-card:hover,
+  html body .netflix-card:hover,
+  html body .nf-card:hover {
+    transform: translateY(-4px) scale(1.03) !important;
+    border-color: var(--kova-border-active) !important;
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.65), 0 0 0 1.5px rgba(56, 214, 255, 0.38) !important;
   }
 }
 
-.focusable.tv-focused,
-.bento-card:focus-visible,
-.nf-card:focus-visible {
-  outline: 2px solid var(--kova-cyan);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(56, 214, 255, 0.22);
+html body .focusable.tv-focused,
+html body .bento-card:focus-visible,
+html body .netflix-card:focus-visible,
+html body .nf-card:focus-visible {
+  outline: 2px solid var(--kova-cyan) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(56, 214, 255, 0.24) !important;
 }
 
 /* 4. Live TV Panel — Modern KOVA EPG Polish */
@@ -233,75 +241,77 @@ body {
 }
 
 /* 6. Navbar (Desktop, TV & Mobile Bottom Dock) — KOVA Glass Polish */
-.xuper-topbar {
-  border-bottom: 1px solid rgba(56, 214, 255, 0.14) !important;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45) !important;
+html body .xuper-topbar,
+html body.mobile-content-scrolled .xuper-topbar {
+  border-bottom: 1px solid rgba(56, 214, 255, 0.16) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.48) !important;
 }
 
-.xuper-topbar::before {
-  background: rgba(6, 9, 17, 0.84) !important;
+html body .xuper-topbar::before {
+  background: rgba(6, 9, 17, 0.86) !important;
   backdrop-filter: blur(20px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
 }
 
-.xuper-topbar .brand-logo-img {
+html body .xuper-topbar .brand-logo-img {
   border-radius: 10px !important;
-  box-shadow: 0 4px 16px rgba(56, 214, 255, 0.28), 0 0 0 1px rgba(56, 214, 255, 0.22) !important;
+  box-shadow: 0 4px 16px rgba(56, 214, 255, 0.3), 0 0 0 1px rgba(56, 214, 255, 0.24) !important;
 }
 
-.xuper-topbar .brand-accent {
+html body .xuper-topbar .brand-accent {
   background: var(--kova-gradient) !important;
   -webkit-background-clip: border-box !important;
   background-clip: border-box !important;
   color: #04101f !important;
   font-weight: 900 !important;
-  box-shadow: 0 2px 12px rgba(56, 214, 255, 0.36) !important;
+  box-shadow: 0 2px 12px rgba(56, 214, 255, 0.4) !important;
 }
 
 @media (min-width: 641px) {
-  .xuper-topbar .xuper-sidebar .side-item {
-    color: rgba(203, 213, 225, 0.82) !important;
+  html body .xuper-topbar .xuper-sidebar .side-item {
+    color: rgba(203, 213, 225, 0.84) !important;
     transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
   }
 
-  .xuper-topbar .xuper-sidebar .side-item:hover {
-    background: rgba(56, 214, 255, 0.1) !important;
-    border-color: rgba(56, 214, 255, 0.22) !important;
+  html body .xuper-topbar .xuper-sidebar .side-item:hover {
+    background: rgba(56, 214, 255, 0.12) !important;
+    border-color: rgba(56, 214, 255, 0.26) !important;
     color: #f8fafc !important;
   }
 
-  .xuper-topbar .xuper-sidebar .side-item.active-section {
-    background: linear-gradient(135deg, rgba(37, 99, 235, 0.28) 0%, rgba(56, 214, 255, 0.16) 100%) !important;
-    border-color: rgba(56, 214, 255, 0.48) !important;
-    color: #f8fafc !important;
-    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  html body .xuper-topbar .xuper-sidebar .side-item.active-section {
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.32) 0%, rgba(56, 214, 255, 0.18) 100%) !important;
+    border-color: rgba(56, 214, 255, 0.55) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
   }
 
-  .xuper-topbar .xuper-sidebar .side-item.active-section .side-icon svg {
+  html body .xuper-topbar .xuper-sidebar .side-item.active-section .side-icon svg {
     fill: var(--kova-cyan) !important;
     color: var(--kova-cyan) !important;
   }
 }
 
-.xuper-topbar .desktop-more-btn,
-.xuper-topbar .pill-btn,
-.xuper-topbar .icon-circle-btn {
-  background: rgba(15, 23, 42, 0.64) !important;
-  border: 1px solid rgba(148, 163, 184, 0.16) !important;
-  color: #e2e8f0 !important;
+html body .xuper-topbar .desktop-more-btn,
+html body .xuper-topbar .topbar-right .pill-btn,
+html body .xuper-topbar .topbar-right .pill-btn[data-action="go-favorites"],
+html body .xuper-topbar .topbar-right .icon-circle-btn,
+html body .xuper-topbar .mobile-top-icon-btn {
+  background: rgba(15, 23, 42, 0.72) !important;
+  border: 1px solid rgba(56, 214, 255, 0.22) !important;
+  color: #f1f5f9 !important;
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease !important;
 }
 
-.xuper-topbar .desktop-more-btn:hover,
-.xuper-topbar .pill-btn:hover,
-.xuper-topbar .icon-circle-btn:hover,
-.xuper-topbar .desktop-more-btn.tv-focused,
-.xuper-topbar .pill-btn.tv-focused,
-.xuper-topbar .icon-circle-btn.tv-focused {
-  background: rgba(37, 99, 235, 0.22) !important;
-  border-color: rgba(56, 214, 255, 0.45) !important;
+html body .xuper-topbar .desktop-more-btn:hover,
+html body .xuper-topbar .topbar-right .pill-btn:hover,
+html body .xuper-topbar .topbar-right .pill-btn[data-action="go-favorites"]:hover,
+html body .xuper-topbar .topbar-right .icon-circle-btn:hover,
+html body .xuper-topbar .mobile-top-icon-btn:hover {
+  background: rgba(37, 99, 235, 0.28) !important;
+  border-color: rgba(56, 214, 255, 0.55) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 14px rgba(56, 214, 255, 0.2) !important;
+  box-shadow: 0 4px 16px rgba(56, 214, 255, 0.26) !important;
 }
 
 .xuper-topbar .topbar-search {
