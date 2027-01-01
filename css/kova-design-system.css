@@ -232,11 +232,130 @@ body {
   animation: kovaShimmer 1.5s ease-in-out infinite;
 }
 
-/* 6. TV Lite & Reduced Motion Performance Guard */
+/* 6. Navbar (Desktop, TV & Mobile Bottom Dock) — KOVA Glass Polish */
+.xuper-topbar {
+  border-bottom: 1px solid rgba(56, 214, 255, 0.14) !important;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45) !important;
+}
+
+.xuper-topbar::before {
+  background: rgba(6, 9, 17, 0.84) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+}
+
+.xuper-topbar .brand-logo-img {
+  border-radius: 10px !important;
+  box-shadow: 0 4px 16px rgba(56, 214, 255, 0.28), 0 0 0 1px rgba(56, 214, 255, 0.22) !important;
+}
+
+.xuper-topbar .brand-accent {
+  background: var(--kova-gradient) !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  color: #04101f !important;
+  font-weight: 900 !important;
+  box-shadow: 0 2px 12px rgba(56, 214, 255, 0.36) !important;
+}
+
+@media (min-width: 641px) {
+  .xuper-topbar .xuper-sidebar .side-item {
+    color: rgba(203, 213, 225, 0.82) !important;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item:hover {
+    background: rgba(56, 214, 255, 0.1) !important;
+    border-color: rgba(56, 214, 255, 0.22) !important;
+    color: #f8fafc !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item.active-section {
+    background: linear-gradient(135deg, rgba(37, 99, 235, 0.28) 0%, rgba(56, 214, 255, 0.16) 100%) !important;
+    border-color: rgba(56, 214, 255, 0.48) !important;
+    color: #f8fafc !important;
+    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item.active-section .side-icon svg {
+    fill: var(--kova-cyan) !important;
+    color: var(--kova-cyan) !important;
+  }
+}
+
+.xuper-topbar .desktop-more-btn,
+.xuper-topbar .pill-btn,
+.xuper-topbar .icon-circle-btn {
+  background: rgba(15, 23, 42, 0.64) !important;
+  border: 1px solid rgba(148, 163, 184, 0.16) !important;
+  color: #e2e8f0 !important;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+.xuper-topbar .desktop-more-btn:hover,
+.xuper-topbar .pill-btn:hover,
+.xuper-topbar .icon-circle-btn:hover,
+.xuper-topbar .desktop-more-btn.tv-focused,
+.xuper-topbar .pill-btn.tv-focused,
+.xuper-topbar .icon-circle-btn.tv-focused {
+  background: rgba(37, 99, 235, 0.22) !important;
+  border-color: rgba(56, 214, 255, 0.45) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(56, 214, 255, 0.2) !important;
+}
+
+.xuper-topbar .topbar-search {
+  background: rgba(15, 23, 42, 0.68) !important;
+  border: 1px solid rgba(148, 163, 184, 0.18) !important;
+  color: #f8fafc !important;
+}
+
+.xuper-topbar .topbar-search:focus,
+.xuper-topbar .topbar-search.tv-focused {
+  border-color: var(--kova-cyan) !important;
+  box-shadow: 0 0 0 3px rgba(56, 214, 255, 0.2) !important;
+}
+
+.desktop-more-menu {
+  background: rgba(9, 14, 26, 0.94) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  border: 1px solid rgba(56, 214, 255, 0.22) !important;
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65) !important;
+  border-radius: 14px !important;
+}
+
+.desktop-more-item:hover,
+.desktop-more-item:focus-visible {
+  background: rgba(56, 214, 255, 0.14) !important;
+  color: var(--kova-cyan) !important;
+}
+
+@media (max-width: 640px) {
+  .xuper-topbar .xuper-sidebar {
+    background: rgba(6, 10, 20, 0.92) !important;
+    border-top: 1px solid rgba(56, 214, 255, 0.18) !important;
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.55) !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item.active-section {
+    color: var(--kova-cyan) !important;
+  }
+
+  .xuper-topbar .xuper-sidebar .side-item.active-section .side-icon svg {
+    fill: var(--kova-cyan) !important;
+    color: var(--kova-cyan) !important;
+    filter: drop-shadow(0 0 6px rgba(56, 214, 255, 0.55));
+  }
+}
+
+/* 7. TV Lite & Reduced Motion Performance Guard */
 .is-tv-lite #btn-hero-info,
-.is-tv-lite .live-preview-badge {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+.is-tv-lite .live-preview-badge,
+.is-tv-lite .xuper-topbar::before,
+.is-tv-lite .desktop-more-menu {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
