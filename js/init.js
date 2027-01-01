@@ -71,11 +71,12 @@
         state.allChannels = groupSeriesAndDeduplicateVod([...newItems, ...liveItems, ...existingVod]);
         if (typeof saveCachedVodCatalog === "function") {
           const vodOnly = state.allChannels.filter((c) => c.isVod);
-          saveCachedVodCatalog(isLite ? vodOnly.slice(0, 180) : vodOnly);
+          saveCachedVodCatalog(isLite ? vodOnly.slice(0, 180) : vodOnly.slice(0, 450));
         }
         updateBadges();
         const modalBusy = (dom.playerOverlay && !dom.playerOverlay.classList.contains("hidden")) ||
-          (dom.detailModal && !dom.detailModal.classList.contains("hidden"));
+          (dom.detailModal && !dom.detailModal.classList.contains("hidden")) ||
+          Boolean(state.openFilterDropdown);
         if (shouldRenderNow && state.currentSection !== "tv" && !modalBusy) {
           selectSection(state.currentSection, false);
         }
@@ -87,10 +88,10 @@
         .then((res) => ({ section, items: (res && Array.isArray(res.items)) ? res.items : [] }))
         .catch(() => ({ section, items: [] }));
 
-    // FASE 1 (rápida): solo página 1 de las 4 secciones principales para arrancar en ~1-2s
+    // FASE 1 (rápida): página 1 de las secciones principales para arrancar en ~1-2s
     state.remoteSectionPages = isLite
-      ? { movies: 3, series: 3, kids: 2, anime: 2, docs: 1, novels: 1 }
-      : { movies: 6, series: 6, kids: 5, anime: 5, docs: 1, novels: 1 };
+      ? { movies: 6, series: 5, kids: 3, anime: 3, docs: 2, novels: 2 }
+      : { movies: 35, series: 20, kids: 12, anime: 12, docs: 8, novels: 8 };
 
     try {
       const phase1Results = await Promise.all([
@@ -111,72 +112,90 @@
       }
     }
 
-    // FASE 2 (segundo plano por lotes pequeños): amplía el catálogo sin congelar el TV
-    const backgroundWaves = isLite
-      ? [
-          [
-            () => fetchHomeSafe("movies", "movies", 2),
-            () => fetchHomeSafe("series", "series", 2),
-            () => fetchHomeSafe("kids", "kids", 2),
-            () => callLocalXuperService("sportsAgenda", {}).then((res) => {
-              if (res && Array.isArray(res.matches)) state.sportsMatches = res.matches;
-              return { section: "sports", items: [] };
-            }).catch(() => ({ section: "sports", items: [] }))
-          ],
-          [
-            () => fetchHomeSafe("movies", "movies", 3),
-            () => fetchHomeSafe("series", "series", 3),
-            () => fetchHomeSafe("anime", "anime", 2),
-            () => fetchHomeSafe("docs", "docs", 1),
-            () => fetchHomeSafe("novels", "novels", 1),
-            () => callLocalXuperService("animeCatalog", { pages: 4 })
-              .then((res) => ({ section: "anime", isAnimeFlv: true, items: (res && Array.isArray(res.items)) ? res.items : [] }))
-              .catch(() => ({ section: "anime", isAnimeFlv: true, items: [] }))
-          ]
-        ]
-      : [
-          [
-            () => fetchHomeSafe("movies", "movies", 2),
-            () => fetchHomeSafe("movies", "movies", 3),
-            () => fetchHomeSafe("series", "series", 2),
-            () => fetchHomeSafe("series", "series", 3),
-            () => fetchHomeSafe("kids", "kids", 2),
-            () => fetchHomeSafe("anime", "anime", 2)
-          ],
-          [
-            () => fetchHomeSafe("movies", "movies", 4),
-            () => fetchHomeSafe("movies", "movies", 5),
-            () => fetchHomeSafe("series", "series", 4),
-            () => fetchHomeSafe("series", "series", 5),
-            () => fetchHomeSafe("docs", "docs", 1),
-            () => fetchHomeSafe("novels", "novels", 1)
-          ],
-          [
-            () => callLocalXuperService("animeCatalog", { pages: 8 })
-              .then((res) => ({ section: "anime", isAnimeFlv: true, items: (res && Array.isArray(res.items)) ? res.items : [] }))
-              .catch(() => ({ section: "anime", isAnimeFlv: true, items: [] })),
-            () => callLocalXuperService("sportsAgenda", {}).then((res) => {
-              if (res && Array.isArray(res.matches)) state.sportsMatches = res.matches;
-              return { section: "sports", items: [] };
-            }).catch(() => ({ section: "sports", items: [] }))
-          ]
-        ];
-
-    const delayMs = isLite ? 3200 : 1200;
+    // FASE 2 (segundo plano progresivo): carga el catálogo completo por lotes sin trabar la UI
+    const delayMs = isLite ? 2400 : 800;
     setTimeout(async () => {
-      for (let w = 0; w < backgroundWaves.length; w++) {
-        try {
-          const waveRes = await Promise.all(backgroundWaves[w].map((fn) => fn()));
-          mergeBatchResults(waveRes, true);
-          if (state.currentSection === "sports" && typeof filterAndRenderBento === "function") {
-            const modalBusy = (dom.playerOverlay && !dom.playerOverlay.classList.contains("hidden")) ||
-              (dom.detailModal && !dom.detailModal.classList.contains("hidden"));
-            if (!modalBusy) filterAndRenderBento();
-          }
-        } catch (e) {}
-        if (w < backgroundWaves.length - 1) {
-          await new Promise((r) => setTimeout(r, isLite ? 2500 : 900));
+      // Deportes y AnimeFLV en paralelo al inicio de Fase 2
+      try {
+        const extra = await Promise.all([
+          callLocalXuperService("animeCatalog", { pages: isLite ? 4 : 10 })
+            .then((res) => ({ section: "anime", isAnimeFlv: true, items: (res && Array.isArray(res.items)) ? res.items : [] }))
+            .catch(() => ({ section: "anime", isAnimeFlv: true, items: [] })),
+          callLocalXuperService("sportsAgenda", {}).then((res) => {
+            if (res && Array.isArray(res.matches)) state.sportsMatches = res.matches;
+            return { section: "sports", items: [] };
+          }).catch(() => ({ section: "sports", items: [] }))
+        ]);
+        mergeBatchResults(extra, true);
+        if (state.currentSection === "sports" && typeof filterAndRenderBento === "function") {
+          const modalBusy = (dom.playerOverlay && !dom.playerOverlay.classList.contains("hidden")) ||
+            (dom.detailModal && !dom.detailModal.classList.contains("hidden"));
+          if (!modalBusy) filterAndRenderBento();
         }
+      } catch (e) {}
+
+      const targets = isLite
+        ? [
+            { root: "movies", section: "movies", max: 6 },
+            { root: "series", section: "series", max: 5 },
+            { root: "kids", section: "kids", max: 3 },
+            { root: "anime", section: "anime", max: 3 },
+            { root: "docs", section: "docs", max: 2 },
+            { root: "novels", section: "novels", max: 2 }
+          ]
+        : [
+            { root: "movies", section: "movies", max: 35 },
+            { root: "series", section: "series", max: 20 },
+            { root: "kids", section: "kids", max: 12 },
+            { root: "anime", section: "anime", max: 12 },
+            { root: "docs", section: "docs", max: 8 },
+            { root: "novels", section: "novels", max: 8 }
+          ];
+
+      const nextPage = {};
+      const exhausted = {};
+      targets.forEach((t) => { nextPage[t.root] = 2; exhausted[t.root] = false; });
+
+      const batchPerWave = isLite ? 3 : 6;
+      const pauseMs = isLite ? 1400 : 450;
+
+      while (true) {
+        const jobs = [];
+        // Priorizar la sección activa primero, luego películas y el resto en round-robin
+        const ordered = [...targets].sort((a, b) => {
+          if (a.section === state.currentSection) return -1;
+          if (b.section === state.currentSection) return 1;
+          if (a.root === "movies") return -1;
+          if (b.root === "movies") return 1;
+          return 0;
+        });
+
+        for (const t of ordered) {
+          if (jobs.length >= batchPerWave) break;
+          if (exhausted[t.root] || nextPage[t.root] > t.max) continue;
+          const p1 = nextPage[t.root]++;
+          jobs.push({ root: t.root, section: t.section, page: p1 });
+          if (jobs.length < batchPerWave && nextPage[t.root] <= t.max && (t.root === "movies" || t.section === state.currentSection)) {
+            const p2 = nextPage[t.root]++;
+            jobs.push({ root: t.root, section: t.section, page: p2 });
+          }
+        }
+
+        if (jobs.length === 0) break;
+
+        try {
+          const waveRes = await Promise.all(
+            jobs.map((j) =>
+              fetchHomeSafe(j.root, j.section, j.page).then((r) => {
+                if (!r.items || r.items.length === 0) exhausted[j.root] = true;
+                return r;
+              })
+            )
+          );
+          mergeBatchResults(waveRes, true);
+        } catch (e) {}
+
+        await new Promise((r) => setTimeout(r, pauseMs));
       }
     }, delayMs);
   }
@@ -186,9 +205,9 @@
     const validRoots = { movies: "movies", series: "series", kids: "kids", anime: "anime", docs: "docs", novels: "novels", featured: "movies", explore: "movies" };
     const root = validRoots[sectionId];
     if (!root || remotePageLoading) return 0;
-    if (!state.remoteSectionPages) state.remoteSectionPages = { movies: 6, series: 6, kids: 5, anime: 5, docs: 1, novels: 1 };
+    if (!state.remoteSectionPages) state.remoteSectionPages = { movies: 35, series: 20, kids: 12, anime: 12, docs: 8, novels: 8 };
     const currentMax = state.remoteSectionPages[root] || 1;
-    if (currentMax >= 30) return 0;
+    if (currentMax >= 80) return 0;
 
     remotePageLoading = true;
     const pagesToLoad = [currentMax + 1, currentMax + 2];

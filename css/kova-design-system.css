@@ -510,6 +510,57 @@ button,
   box-shadow: 0 8px 20px rgba(239, 68, 68, 0.32) !important;
 }
 
+/* Filter Dropdowns (Género, Orden, Vista) — KOVA Cyan/Cobalt Glass */
+html body .cat-dd-trigger {
+  background: rgba(15, 23, 42, 0.74) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  border-radius: 999px !important;
+  color: #f1f5f9 !important;
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+html body .cat-dd-trigger:hover,
+html body .cat-dd-trigger.has-active,
+html body .cat-dropdown.is-open .cat-dd-trigger {
+  background: rgba(37, 99, 235, 0.24) !important;
+  border-color: rgba(56, 214, 255, 0.52) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 16px rgba(56, 214, 255, 0.22) !important;
+}
+
+html body .cat-dd-menu {
+  background: rgba(9, 14, 26, 0.95) !important;
+  backdrop-filter: blur(20px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  border: 1px solid rgba(56, 214, 255, 0.22) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.72) !important;
+}
+
+html body .cat-dd-item {
+  border-radius: 10px !important;
+  color: #cbd5e1 !important;
+  transition: background 0.14s ease, color 0.14s ease !important;
+}
+
+html body .cat-dd-item:hover {
+  background: rgba(56, 214, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+
+html body .cat-dd-item.is-selected {
+  background: var(--kova-gradient) !important;
+  color: #04101f !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.36) !important;
+}
+
+html body .cat-dd-item.is-selected small {
+  color: #04101f !important;
+  opacity: 0.82 !important;
+  font-weight: 800 !important;
+}
+
 /* 8. TV Lite & Reduced Motion Performance Guard */
 .is-tv-lite #btn-hero-info,
 .is-tv-lite .live-preview-badge,
