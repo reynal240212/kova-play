@@ -77,8 +77,18 @@
         const modalBusy = (dom.playerOverlay && !dom.playerOverlay.classList.contains("hidden")) ||
           (dom.detailModal && !dom.detailModal.classList.contains("hidden")) ||
           Boolean(state.openFilterDropdown);
-        if (shouldRenderNow && state.currentSection !== "tv" && !modalBusy) {
-          selectSection(state.currentSection, false);
+        const scrollEl = dom.contentScroll || document.scrollingElement || document.documentElement;
+        const currentScrollTop = scrollEl ? scrollEl.scrollTop : 0;
+        const userHasScrolled = currentScrollTop > 80;
+        if (shouldRenderNow && state.currentSection !== "tv" && !modalBusy && !userHasScrolled) {
+          if (typeof filterAndRenderBento === "function") {
+            filterAndRenderBento();
+          } else {
+            selectSection(state.currentSection, false);
+          }
+          if (scrollEl && currentScrollTop > 0) {
+            scrollEl.scrollTop = currentScrollTop;
+          }
         }
       }
     };
@@ -192,7 +202,8 @@
               })
             )
           );
-          mergeBatchResults(waveRes, true);
+          const needInitialFill = state.filteredChannels.length < 40;
+          mergeBatchResults(waveRes, needInitialFill);
         } catch (e) {}
 
         await new Promise((r) => setTimeout(r, pauseMs));
