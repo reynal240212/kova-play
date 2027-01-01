@@ -1,0 +1,255 @@
+/* ==========================================================================
+   KOVA PLAY — UNIFIED DESIGN SYSTEM (Electric Cyan & Cobalt on Midnight OLED)
+   Matches ui/images/kova-logo.jpg across Desktop, Mobile, and Android TV.
+   ========================================================================== */
+
+:root {
+  --kova-cyan: #38d6ff;
+  --kova-blue: #2563eb;
+  --kova-blue-deep: #1d4ed8;
+  --kova-gradient: linear-gradient(135deg, #2563eb 0%, #38d6ff 100%);
+  --kova-gradient-hover: linear-gradient(135deg, #3b82f6 0%, #67e8f9 100%);
+  --kova-glow: rgba(56, 214, 255, 0.34);
+  --kova-surface: rgba(13, 19, 34, 0.78);
+  --kova-surface-strong: rgba(10, 15, 28, 0.92);
+  --kova-border: rgba(148, 163, 184, 0.14);
+  --kova-border-active: rgba(56, 214, 255, 0.48);
+  --kova-radius-sm: 10px;
+  --kova-radius-md: 14px;
+  --kova-radius-lg: 18px;
+}
+
+/* 1. Brand Accent & Midnight OLED Canvas */
+html,
+body {
+  background-color: #060911;
+  color: #f8fafc;
+}
+
+.brand-accent {
+  background: var(--kova-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-logo-img {
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.34);
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(6, 9, 17, 0.4);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(56, 214, 255, 0.24);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 214, 255, 0.46);
+}
+
+/* 2. Hero Typography Legibility & KOVA CTA Buttons (keeps hero image clean) */
+#hero-title {
+  letter-spacing: -0.025em;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75), 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+#hero-synopsis {
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.85);
+}
+
+#btn-hero-watch {
+  background: var(--kova-gradient);
+  color: #04101f;
+  border: 1px solid rgba(103, 232, 249, 0.55);
+  box-shadow: 0 10px 28px rgba(37, 99, 235, 0.38);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+#btn-hero-watch:hover,
+#btn-hero-watch:focus-visible {
+  background: var(--kova-gradient-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 32px rgba(56, 214, 255, 0.42);
+}
+
+#btn-hero-info {
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+#btn-hero-info:hover,
+#btn-hero-info:focus-visible {
+  background: rgba(30, 41, 59, 0.82);
+  border-color: var(--kova-border-active);
+  transform: translateY(-2px);
+}
+
+#home-hero-dots .hero-dot {
+  transition: width 0.22s ease, background-color 0.22s ease, opacity 0.22s ease;
+}
+
+#home-hero-dots .hero-dot.is-active {
+  background: var(--kova-cyan);
+  box-shadow: 0 0 10px var(--kova-glow);
+}
+
+/* 3. Cards, Carousels & Remote Focus Ring */
+.bento-card,
+.nf-card {
+  border-radius: var(--kova-radius-md);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+@media (hover: hover) {
+  .bento-card:hover,
+  .nf-card:hover {
+    transform: translateY(-4px) scale(1.025);
+    border-color: var(--kova-border-active);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(56, 214, 255, 0.28);
+  }
+}
+
+.focusable.tv-focused,
+.bento-card:focus-visible,
+.nf-card:focus-visible {
+  outline: 2px solid var(--kova-cyan);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(56, 214, 255, 0.22);
+}
+
+/* 4. Live TV Panel — Modern KOVA EPG Polish */
+.live-preview-stage {
+  border: 1px solid var(--kova-border);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.live-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(6, 11, 22, 0.82);
+  color: #f8fafc;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.live-preview-badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.9);
+  animation: kovaLivePulse 1.8s ease-in-out infinite;
+}
+
+@keyframes kovaLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+.live-az-pill {
+  flex: 0 0 auto;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--kova-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.live-az-pill:hover {
+  background: rgba(56, 214, 255, 0.14);
+  border-color: rgba(56, 214, 255, 0.36);
+  color: #f8fafc;
+}
+
+.live-az-pill.is-active {
+  background: var(--kova-gradient);
+  border-color: rgba(103, 232, 249, 0.6);
+  color: #04101f;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+}
+
+.live-row-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 0.72rem;
+  color: var(--kova-cyan);
+  background: rgba(37, 99, 235, 0.16);
+  border: 1px solid rgba(56, 214, 255, 0.25);
+}
+
+.live-row-item {
+  border-width: 1px;
+  border-color: var(--kova-border);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.live-row-item:hover {
+  background: rgba(30, 41, 59, 0.55);
+  border-color: rgba(56, 214, 255, 0.28);
+}
+
+/* 5. Smooth Shimmer Skeletons */
+@keyframes kovaShimmer {
+  0% { background-position: -220% 0; }
+  100% { background-position: 220% 0; }
+}
+
+.sk-box,
+.sk-hero-line,
+.sk-btn {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(56, 214, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+  background-size: 220% 100%;
+  animation: kovaShimmer 1.5s ease-in-out infinite;
+}
+
+/* 6. TV Lite & Reduced Motion Performance Guard */
+.is-tv-lite #btn-hero-info,
+.is-tv-lite .live-preview-badge {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-preview-badge::before,
+  .sk-box,
+  .sk-hero-line,
+  .sk-btn {
+    animation: none;
+  }
+  .bento-card,
+  .nf-card,
+  #btn-hero-watch,
+  #btn-hero-info {
+    transition: none;
+  }
+}

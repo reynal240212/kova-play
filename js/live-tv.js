@@ -424,8 +424,8 @@
       const btn = document.createElement("button");
       btn.type = "button";
       const isAct = activeLiveLetter === lt;
+      btn.className = `live-az-pill${isAct ? " is-active" : ""}`;
       btn.textContent = lt || "Todos";
-      btn.style.cssText = `flex:0 0 auto;min-width:${lt ? "28px" : "52px"};height:26px;padding:0 7px;border-radius:999px;border:1px solid ${isAct ? "#ff8533" : "rgba(255,255,255,0.14)"};background:${isAct ? "#ff8533" : "rgba(255,255,255,0.06)"};color:${isAct ? "#0b0d12" : "#e5e7eb"};font-size:0.74rem;font-weight:800;cursor:pointer;`;
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
         activeLiveLetter = lt;
@@ -479,7 +479,7 @@
 
       const logoHtml = ch.logo
         ? `<img class="live-row-logo" src="${escapeHtml(ch.logo)}" alt="" loading="lazy" onerror="this.style.display='none'" />`
-        : `<span class="live-row-logo" style="display:flex;align-items:center;justify-content:center;font-weight:900;font-size:0.72rem;color:#ff8533;">TV</span>`;
+        : `<span class="live-row-logo live-row-logo-fallback">TV</span>`;
 
       const isFav = state.favorites.includes(ch.id);
       row.innerHTML = `
