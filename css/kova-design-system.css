@@ -187,6 +187,26 @@ html body .xuper-card:not(.is-vertical-poster) .card-backdrop {
   background-position: center 22% !important;
 }
 
+/* Full multi-line card titles (so T1, T2, T3... and subtitles are never cut off) */
+html body .xuper-card .card-bottom-info,
+html body .netflix-card .card-bottom-info {
+  background: linear-gradient(180deg, rgba(6, 9, 17, 0) 0%, rgba(6, 9, 17, 0.84) 38%, rgba(6, 9, 17, 0.96) 100%) !important;
+  padding-top: 22px !important;
+}
+
+html body .xuper-card .card-title,
+html body .netflix-card .card-title {
+  white-space: normal !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 3 !important;
+  -webkit-box-orient: vertical !important;
+  line-height: 1.2 !important;
+  font-size: 0.82rem !important;
+  word-break: break-word !important;
+}
+
 /* 4. Live TV Panel — Modern KOVA EPG Polish */
 .live-preview-stage {
   border: 1px solid var(--kova-border);
