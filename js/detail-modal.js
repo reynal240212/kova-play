@@ -350,6 +350,7 @@
     renderDetailSourceButtons(item);
     renderDetailRelatedTitles(item);
     startDetailHeroPreview(item);
+    enrichAnimeMetadataFromPublicApis(item);
 
     dom.detailEpisodesSection.classList.add("hidden");
     dom.detailSeasonsBar.innerHTML = "";
@@ -414,18 +415,7 @@
             ? res.seasons
             : [{ id: detailContentId, number: 1 }];
           const mergedMap = new Map();
-          if (apiSeasons.length <= 1 && Array.isArray(item.groupedSeasons)) {
-            item.groupedSeasons.forEach((gs) => {
-              const sNum = Number(gs.seasonNumber || 1);
-              mergedMap.set(`${gs.id}::S${sNum}`, {
-                id: gs.id,
-                seasonNumber: sNum,
-                title: gs.title || `Temporada ${sNum}`,
-                episodes: gs.id === detailContentId ? res.episodes : []
-              });
-            });
-          }
-          const seenSeasonNums = new Set(Array.from(mergedMap.values()).map((x) => Number(x.seasonNumber)));
+          const seenSeasonNums = new Set();
           apiSeasons.forEach((s, idx) => {
             const isNumeric = typeof s === "number" || typeof s === "string";
             const sid = isNumeric ? String(detailContentId) : String(s.id || detailContentId);
@@ -446,6 +436,20 @@
               mergedMap.get(mapKey).episodes = res.episodes;
             }
           });
+          if (Array.isArray(item.groupedSeasons)) {
+            item.groupedSeasons.forEach((gs) => {
+              const sNum = Number(gs.seasonNumber || 1);
+              if (!seenSeasonNums.has(sNum)) {
+                seenSeasonNums.add(sNum);
+                mergedMap.set(`${gs.id}::S${sNum}`, {
+                  id: gs.id,
+                  seasonNumber: sNum,
+                  title: gs.title || `Temporada ${sNum}`,
+                  episodes: String(gs.id) === String(detailContentId) ? res.episodes : []
+                });
+              }
+            });
+          }
           state.detailSeasons = Array.from(mergedMap.values()).sort((a, b) => (a.seasonNumber || 0) - (b.seasonNumber || 0));
           if (state.detailSeasons.length === 1 && Number(state.detailSeasons[0].seasonNumber || 1) === 1) {
             const titleSeasonMatch = String(item.name || "").match(/(?:\b[TS]|Temporada\s*|Season\s*)(\d{1,2})(?:\b|_)/i);
@@ -457,8 +461,8 @@
           }
           renderDetailSeasons(0);
 
-          // Auto-descubrir temporadas faltantes en el servidor si solo llegó 1 temporada
-          if (state.detailSeasons.length <= 1 && item.name) {
+          // Auto-descubrir temporadas adicionales en el servidor (ej. T4..T8 separadas en el portal)
+          if (item.name && (item.isSeries || state.detailSeasons.length >= 1)) {
             const seasonRe = /(?:\s*[-–:|]?\s*|\s+)(?:Season|Temporada|Temp\.?|T|S)\s*0*(\d{1,2})\s*$/i;
             const baseTitle = String(item.name).replace(seasonRe, "").replace(/\s*\((?:19|20)\d{2}\)\s*$/g, "").trim();
             const normBase = baseTitle.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
@@ -474,6 +478,7 @@
                     const m = cName.match(seasonRe);
                     if (!m) return;
                     const cBase = cName.slice(0, m.index).replace(/[-–:|,\s]+$/, "").trim()
+                      .replace(/\s*-\s*espa[nñ]ol\s*latino\s*$/i, "").trim()
                       .toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
                     const sNum = parseInt(m[1], 10);
                     if (cBase === normBase && sNum > 0 && !existingNums.has(sNum)) {
@@ -619,6 +624,204 @@
       grid.appendChild(card);
     });
     sec.classList.remove("hidden");
+  }
+
+  const ANIME_META_MEM_CACHE = new Map();
+  const ANIME_GENRE_ES = {
+    Action: "Acción",
+    Adventure: "Aventura",
+    Comedy: "Comedia",
+    Drama: "Drama",
+    Ecchi: "Ecchi",
+    Fantasy: "Fantasía",
+    Horror: "Terror",
+    "Mahou Shoujo": "Chicas Mágicas",
+    Mecha: "Mecha",
+    Music: "Música",
+    Mystery: "Misterio",
+    Psychological: "Psicológico",
+    Romance: "Romance",
+    "Sci-Fi": "Ciencia Ficción",
+    "Slice of Life": "Recuentos de la vida",
+    Sports: "Deportes",
+    Supernatural: "Sobrenatural",
+    Thriller: "Suspenso",
+    Award: "Premiado",
+    "Award Winning": "Premiado",
+    Gourmet: "Gastronomía",
+    Suspense: "Suspenso",
+    Shounen: "Shonen",
+    Seinen: "Seinen",
+    Shoujo: "Shojo"
+  };
+
+  function translateAnimeGenreEs(g) {
+    const clean = String(g || "").trim();
+    if (!clean) return "";
+    if (ANIME_GENRE_ES[clean]) return ANIME_GENRE_ES[clean];
+    if (typeof translateGenre === "function") return translateGenre(clean);
+    return clean;
+  }
+
+  function cleanAnimeQueryTitle(rawName) {
+    return String(rawName || "")
+      .replace(/(?:\s*[-–:|]?\s*|\s+)(?:Season|Temporada|Temp\.?|T|S)\s*0*\d{1,2}\s*$/i, "")
+      .replace(/\s*-\s*espa[nñ]ol\s*latino\s*$/i, "")
+      .replace(/\s*\((?:19|20)\d{2}\)\s*$/g, "")
+      .replace(/\s*\((?:latino|sub|castellano|hd|4k)\)\s*/gi, "")
+      .trim();
+  }
+
+  async function fetchAnimeMetaAniList(cleanTitle) {
+    const query = `query ($search: String) {
+      Media(search: $search, type: ANIME, sort: [SEARCH_MATCH, POPULARITY_DESC]) {
+        title { romaji english native }
+        description(asHtml: false)
+        genres
+        averageScore
+        seasonYear
+        episodes
+        status
+        bannerImage
+        coverImage { extraLarge large }
+        studios(isMain: true) { nodes { name } }
+      }
+    }`;
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ query, variables: { search: cleanTitle } })
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    const m = json && json.data && json.data.Media;
+    if (!m) return null;
+    const cleanDesc = String(m.description || "")
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<[^>]+>/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const studioNames = (m.studios && Array.isArray(m.studios.nodes))
+      ? m.studios.nodes.map((n) => n && n.name).filter(Boolean)
+      : [];
+    return {
+      source: "AniList",
+      banner: m.bannerImage || "",
+      poster: (m.coverImage && (m.coverImage.extraLarge || m.coverImage.large)) || "",
+      genres: Array.isArray(m.genres) ? m.genres.map(translateAnimeGenreEs).filter(Boolean) : [],
+      score: m.averageScore ? (m.averageScore / 10).toFixed(1) : "",
+      year: m.seasonYear ? String(m.seasonYear) : "",
+      episodes: Number(m.episodes) || 0,
+      studio: studioNames.join(", "),
+      synopsis: cleanDesc
+    };
+  }
+
+  async function fetchAnimeMetaJikan(cleanTitle) {
+    const res = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(cleanTitle)}&limit=1&sfw=true`);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const m = json && Array.isArray(json.data) && json.data[0];
+    if (!m) return null;
+    const jpg = (m.images && (m.images.webp || m.images.jpg)) || {};
+    const genres = [
+      ...(Array.isArray(m.genres) ? m.genres : []),
+      ...(Array.isArray(m.themes) ? m.themes : [])
+    ].map((g) => translateAnimeGenreEs(g && g.name)).filter(Boolean);
+    const studios = Array.isArray(m.studios) ? m.studios.map((s) => s && s.name).filter(Boolean) : [];
+    return {
+      source: "MyAnimeList",
+      banner: (m.trailer && m.trailer.images && (m.trailer.images.maximum_image_url || m.trailer.images.large_image_url)) || "",
+      poster: jpg.large_image_url || jpg.image_url || "",
+      genres: [...new Set(genres)],
+      score: m.score ? Number(m.score).toFixed(1) : "",
+      year: m.year ? String(m.year) : "",
+      episodes: Number(m.episodes) || 0,
+      studio: studios.join(", "),
+      synopsis: String(m.synopsis || "").replace(/\[Written by MAL Rewrite\]/gi, "").trim()
+    };
+  }
+
+  async function enrichAnimeMetadataFromPublicApis(item) {
+    if (!item || !item.name) return;
+    const isAnime = Boolean(
+      item.section === "anime" ||
+      item.isAnimeFlv ||
+      (Array.isArray(item.genres) && item.genres.some((g) => /anime/i.test(String(g))))
+    );
+    if (!isAnime) return;
+
+    const cleanTitle = cleanAnimeQueryTitle(item.name);
+    if (cleanTitle.length < 2) return;
+    const cacheKey = cleanTitle.toLowerCase();
+
+    const applyMeta = (meta) => {
+      if (!meta || state.detailItem !== item) return;
+      const hdImage = meta.banner || meta.poster;
+      if (hdImage) {
+        if (meta.banner) item.backdrop = meta.banner;
+        if (meta.poster) item.poster = meta.poster;
+        if (dom.detailPoster && (!item.backdrop || /lamovie\.org/i.test(String(dom.detailPoster.src || "")) || meta.banner)) {
+          dom.detailPoster.src = hdImage;
+        }
+      }
+      if (Array.isArray(meta.genres) && meta.genres.length > 0) {
+        const mergedGenres = [...new Set(["Anime", ...meta.genres])];
+        item.genres = mergedGenres;
+        if (dom.detailGenres) {
+          dom.detailGenres.innerHTML = `<strong>Géneros:</strong> ${escapeHtml(mergedGenres.join(", "))}`;
+        }
+      }
+      if (meta.score && (!item.score || item.score === "8.0" || item.score === "8.2" || item.score === "—")) {
+        item.score = meta.score;
+        if (dom.detailScoreBadge) dom.detailScoreBadge.textContent = meta.score;
+      }
+      if (meta.studio && dom.detailDirector && (!item.director || /^no especificado$/i.test(item.director))) {
+        item.director = meta.studio;
+        dom.detailDirector.innerHTML = `<strong>Estudio:</strong> ${escapeHtml(meta.studio)}`;
+        dom.detailDirector.classList.remove("hidden");
+      }
+      if (dom.detailDurationBadge && (meta.episodes > 0 || meta.year)) {
+        const parts = [];
+        if (meta.episodes > 0) parts.push(`${meta.episodes} eps`);
+        if (meta.year) parts.push(meta.year);
+        parts.push(meta.source);
+        dom.detailDurationBadge.textContent = parts.join(" • ");
+      }
+      const isGenericSyn = !item.synopsis ||
+        item.synopsis.length < 35 ||
+        /disponible en reproducci[oó]n hd|contenido oficial del cat[aá]logo|sin descripci[oó]n/i.test(item.synopsis);
+      if (isGenericSyn && meta.synopsis && dom.detailSynopsis) {
+        item.synopsis = meta.synopsis;
+        dom.detailSynopsis.textContent = meta.synopsis;
+      }
+    };
+
+    if (ANIME_META_MEM_CACHE.has(cacheKey)) {
+      applyMeta(ANIME_META_MEM_CACHE.get(cacheKey));
+      return;
+    }
+    try {
+      const stored = sessionStorage.getItem(`kova_anime_meta_v1::${cacheKey}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        ANIME_META_MEM_CACHE.set(cacheKey, parsed);
+        applyMeta(parsed);
+        return;
+      }
+    } catch (_) {}
+
+    try {
+      let meta = await fetchAnimeMetaAniList(cleanTitle).catch(() => null);
+      if (!meta || (!meta.poster && !meta.banner)) {
+        meta = await fetchAnimeMetaJikan(cleanTitle).catch(() => null);
+      }
+      if (meta) {
+        ANIME_META_MEM_CACHE.set(cacheKey, meta);
+        try { sessionStorage.setItem(`kova_anime_meta_v1::${cacheKey}`, JSON.stringify(meta)); } catch (_) {}
+        applyMeta(meta);
+      }
+    } catch (_) {}
   }
 
   async function renderDetailSeasons(seasonIdx) {
