@@ -138,6 +138,55 @@ html body .nf-card:focus-visible {
   box-shadow: 0 0 0 4px rgba(56, 214, 255, 0.24) !important;
 }
 
+/* 3b. True 2:3 Vertical Poster Grid (fixes cropped/stretched covers on desktop) */
+@media (min-width: 641px) {
+  html body .xuper-bento-grid.is-uniform-grid {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)) !important;
+    gap: 16px !important;
+  }
+
+  html body .xuper-bento-grid.is-uniform-grid .xuper-card.is-vertical-poster,
+  html body .xuper-bento-grid .xuper-card.card-poster.is-vertical-poster {
+    grid-column: span 1 !important;
+    aspect-ratio: 2 / 3 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  html body .xuper-bento-grid:not(.is-uniform-grid) {
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)) !important;
+    gap: 16px !important;
+  }
+
+  html body .xuper-bento-grid:not(.is-uniform-grid) .xuper-card.card-hero {
+    grid-column: span 2 !important;
+    aspect-ratio: 16 / 9 !important;
+    height: auto !important;
+    min-height: 220px !important;
+    max-height: 320px !important;
+  }
+
+  html body .xuper-bento-grid:not(.is-uniform-grid) .xuper-card.card-medium {
+    grid-column: span 2 !important;
+    aspect-ratio: 16 / 9 !important;
+    height: auto !important;
+    min-height: 170px !important;
+    max-height: 240px !important;
+  }
+}
+
+html body .xuper-card.is-vertical-poster .card-backdrop,
+html body .netflix-card.is-vertical-poster .card-backdrop {
+  background-size: cover !important;
+  background-position: center top !important;
+}
+
+html body .xuper-card:not(.is-vertical-poster) .card-backdrop {
+  background-size: cover !important;
+  background-position: center 22% !important;
+}
+
 /* 4. Live TV Panel — Modern KOVA EPG Polish */
 .live-preview-stage {
   border: 1px solid var(--kova-border);
