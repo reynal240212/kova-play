@@ -191,8 +191,8 @@
         isPortalVod: true,
         url: raw.streamUrl || "",
         logo: "",
-        poster: fixImageCdnUrl(raw.poster || raw.landscape || ""),
-        backdrop: fixImageCdnUrl(raw.landscape || raw.backdrop || raw.poster || "") || CINEMA_BACKDROPS[idx % CINEMA_BACKDROPS.length]
+        poster: fixImageCdnUrl(raw.poster || raw.backdrop || raw.landscape || ""),
+        backdrop: fixImageCdnUrl(raw.backdrop || raw.landscape || raw.poster || "") || CINEMA_BACKDROPS[idx % CINEMA_BACKDROPS.length]
       });
     });
 
@@ -502,7 +502,7 @@
     return [...live, ...groupedVod];
   }
 
-  const VOD_CACHE_KEY = "xuper_vod_cache_v1";
+  const VOD_CACHE_KEY = "xuper_vod_cache_v2";
 
   function loadCachedVodCatalog() {
     try {
