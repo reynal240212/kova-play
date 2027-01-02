@@ -861,7 +861,7 @@
     if (!isMissing) return;
 
     const apiBase = (window.location.protocol === "file:" || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()))
-      ? "https://kovaplay.tail17d29a.ts.net"
+      ? "https://servidor.tail17d29a.ts.net:8444"
       : "";
     try {
       const res = await fetch(`${apiBase}/api/ai/synopsis`, {

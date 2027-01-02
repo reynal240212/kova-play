@@ -128,7 +128,7 @@
       // Deportes, AnimeFLV y Cine Clásico (Internet Archive) en paralelo al inicio de Fase 2
       try {
         const archiveBase = (window.location.protocol === "file:" || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()))
-          ? "https://kovaplay.tail17d29a.ts.net"
+          ? "https://servidor.tail17d29a.ts.net:8444"
           : "";
         const archivePromise = fetch(`${archiveBase}/api/archive/classics`)
           .then((r) => r.ok ? r.json() : null)
