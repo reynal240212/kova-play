@@ -402,6 +402,126 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 1a-bis. KOVA AI — Asistente local conectado a Ollama (gemma4:12b por defecto)
+  const OLLAMA_BASE = String(process.env.KOVA_OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
+  const OLLAMA_DEFAULT_MODEL = String(process.env.KOVA_OLLAMA_MODEL || 'gemma4:12b').trim();
+
+  if (parsedUrl.pathname === '/api/ai/status' && req.method === 'GET') {
+    try {
+      const r = await fetch(`${OLLAMA_BASE}/api/tags`, { signal: AbortSignal.timeout(4000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      const models = Array.isArray(data.models) ? data.models.map((m) => m.name).filter(Boolean) : [];
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: true, defaultModel: OLLAMA_DEFAULT_MODEL, models }));
+    } catch (err) {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, errorText: 'Ollama no disponible localmente', detail: err.message }));
+    }
+    return;
+  }
+
+  if (parsedUrl.pathname === '/api/ai/chat' && req.method === 'POST') {
+    if (rateLimited(req)) {
+      res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, errorText: 'Demasiadas peticiones. Espera un momento.' }));
+      return;
+    }
+    let body = '';
+    let bodyTooLarge = false;
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 131072) {
+        bodyTooLarge = true;
+        req.destroy();
+      }
+    });
+    req.on('end', async () => {
+      if (bodyTooLarge) return;
+      try {
+        const parsed = body ? JSON.parse(body) : {};
+        const requestedModel = String(parsed.model || OLLAMA_DEFAULT_MODEL).trim() || OLLAMA_DEFAULT_MODEL;
+        const userMessages = Array.isArray(parsed.messages) ? parsed.messages.slice(-8) : [];
+        const catalogSample = Array.isArray(parsed.catalogSample)
+          ? parsed.catalogSample.slice(0, 60).map((s) => String(s || '').trim()).filter(Boolean)
+          : [];
+
+        if (userMessages.length === 0) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, errorText: 'Mensaje vacío' }));
+          return;
+        }
+
+        const systemPrompt =
+          'Eres KOVA AI, el asistente integrado de KOVA PLAY (app de películas, series, anime y TV en vivo). ' +
+          'Responde siempre en español, de forma breve, clara y útil (máximo 5-6 líneas o una lista corta de 3 a 5 títulos). ' +
+          'Cuando recomiendes títulos, escribe el nombre exacto entre comillas o en negrita (ej. **My Hero Academia**) ' +
+          'y da prioridad a títulos del catálogo disponible si encajan con lo que pide el usuario.' +
+          (catalogSample.length > 0 ? `\n\nMuestra del catálogo disponible en KOVA PLAY:\n- ${catalogSample.join('\n- ')}` : '');
+
+        const ollamaMessages = [
+          { role: 'system', content: systemPrompt },
+          ...userMessages.map((m) => ({
+            role: m.role === 'assistant' ? 'assistant' : 'user',
+            content: String(m.content || '').slice(0, 1200)
+          }))
+        ];
+
+        const callOllama = async (modelName) => {
+          const r = await fetch(`${OLLAMA_BASE}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: modelName,
+              messages: ollamaMessages,
+              stream: false,
+              keep_alive: '10m',
+              options: {
+                num_ctx: 2048,
+                temperature: 0.65
+              }
+            }),
+            signal: AbortSignal.timeout(120000)
+          });
+          const txt = await r.text();
+          let data = null;
+          try { data = txt ? JSON.parse(txt) : null; } catch (_) {}
+          if (!r.ok || (data && data.error)) {
+            throw new Error((data && data.error) || `Ollama HTTP ${r.status}`);
+          }
+          const reply = (data && data.message && data.message.content) ? String(data.message.content).trim() : '';
+          return { model: modelName, reply };
+        };
+
+        let out = null;
+        let usedFallback = false;
+        try {
+          out = await callOllama(requestedModel);
+        } catch (primaryErr) {
+          const msg = String(primaryErr.message || '');
+          if (requestedModel !== 'llama3.2:3b' && /memory|oom|ram|alloc|exit status/i.test(msg)) {
+            out = await callOllama('llama3.2:3b');
+            usedFallback = true;
+          } else {
+            throw primaryErr;
+          }
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({
+          ok: true,
+          model: out.model,
+          usedFallback,
+          reply: out.reply || 'No recibí respuesta del modelo.'
+        }));
+      } catch (err) {
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, errorText: err.message || 'Error al consultar Ollama' }));
+      }
+    });
+    return;
+  }
+
   // 1b. Proxy ligero de imágenes con caché en disco (AnimeFLV, TMDB y CDNs de portadas)
   if (parsedUrl.pathname === '/api/img' && req.method === 'GET') {
     const targetUrl = String(parsedUrl.searchParams.get('url') || '');
@@ -595,6 +715,13 @@ const server = http.createServer(async (req, res) => {
     }
     fs.createReadStream(safePath).pipe(res);
   });
+});
+
+server.on('error', (err) => {
+  console.error('[server] error HTTP:', err && err.message ? err.message : err);
+  if (err && err.code === 'EADDRINUSE') {
+    process.exit(1);
+  }
 });
 
 server.listen(PORT, '0.0.0.0', () => {
