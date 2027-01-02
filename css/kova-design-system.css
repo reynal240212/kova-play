@@ -735,6 +735,111 @@ html body #detail-modal .detail-nf-hero-content.detail-nf-below-video .detail-nf
   }
 }
 
+/* 7c. Cohesive KOVA Source Buttons & Badges (replaces green/brown clashing boxes) */
+html body #detail-modal .detail-source-btn {
+  border-radius: 12px !important;
+  padding: 9px 15px !important;
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  transition: transform 0.16s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+html body #detail-modal .detail-source-btn.is-xuper {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.24) 0%, rgba(56, 214, 255, 0.14) 100%) !important;
+  border: 1px solid rgba(56, 214, 255, 0.48) !important;
+  color: #f8fafc !important;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+}
+
+html body #detail-modal .detail-source-btn.is-xuper:hover {
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.36) 0%, rgba(56, 214, 255, 0.24) 100%) !important;
+  border-color: rgba(103, 232, 249, 0.72) !important;
+  transform: translateY(-1.5px) !important;
+  box-shadow: 0 8px 22px rgba(56, 214, 255, 0.28) !important;
+}
+
+html body #detail-modal .detail-source-btn.is-xuper .detail-source-sub {
+  color: #7dd3fc !important;
+  font-weight: 600 !important;
+}
+
+html body #detail-modal .detail-source-btn.is-embed {
+  background: rgba(148, 163, 184, 0.08) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: #cbd5e1 !important;
+  box-shadow: none !important;
+}
+
+html body #detail-modal .detail-source-btn.is-embed:hover {
+  background: rgba(148, 163, 184, 0.16) !important;
+  border-color: rgba(148, 163, 184, 0.42) !important;
+  color: #ffffff !important;
+  transform: translateY(-1.5px) !important;
+}
+
+html body #detail-modal .detail-source-btn.is-embed .detail-source-sub {
+  color: #94a3b8 !important;
+  font-weight: 500 !important;
+}
+
+html body #detail-modal .detail-badges {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+html body #detail-modal .detail-badges .chip-vod {
+  background: rgba(37, 99, 235, 0.24) !important;
+  border: 1px solid rgba(56, 214, 255, 0.38) !important;
+  color: #7dd3fc !important;
+  border-radius: 999px !important;
+  padding: 4px 10px !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+}
+
+html body #detail-modal .detail-badges .chip-score {
+  background: rgba(245, 196, 81, 0.14) !important;
+  border: 1px solid rgba(245, 196, 81, 0.36) !important;
+  color: #fcd34d !important;
+  border-radius: 999px !important;
+  padding: 4px 10px !important;
+  font-size: 0.72rem !important;
+  font-weight: 800 !important;
+}
+
+html body #detail-modal .detail-badges .chip-type {
+  background: rgba(148, 163, 184, 0.11) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
+  color: #cbd5e1 !important;
+  border-radius: 999px !important;
+  padding: 4px 11px !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+}
+
+/* Subtle Frosted Card Source Badges (no neon green or muddy brown) */
+html body .chip-source-clean,
+html body .chip-source-dual {
+  background: rgba(6, 12, 26, 0.76) !important;
+  border: 1px solid rgba(56, 214, 255, 0.42) !important;
+  color: #7dd3fc !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
+html body .chip-source-embed {
+  background: rgba(6, 12, 26, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
+  color: #cbd5e1 !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+}
+
 /* 8. TV Lite & Reduced Motion Performance Guard */
 .is-tv-lite #btn-hero-info,
 .is-tv-lite .live-preview-badge,

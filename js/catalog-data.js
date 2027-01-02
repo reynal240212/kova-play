@@ -46,10 +46,10 @@
 
     if (hasXuper && hasEmbed) {
       return {
-        label: "KOVA + Embed",
+        label: "KOVA + Respaldo",
         adFree: true,
         cls: "chip-source-dual",
-        source: "Xuper TV (0 anuncios) + Embed (respaldo)",
+        source: "KOVA PLAY · 0 anuncios",
         hasXuper: true,
         hasEmbed: true
       };
@@ -59,16 +59,16 @@
         label: "KOVA · 0 ads",
         adFree: true,
         cls: "chip-source-clean",
-        source: "Xuper TV (Reproductor propio · 0 anuncios)",
+        source: "KOVA PLAY · 0 anuncios",
         hasXuper: true,
         hasEmbed: false
       };
     }
     return {
-      label: "Embed · ads",
+      label: "Respaldo",
       adFree: false,
       cls: "chip-source-embed",
-      source: "Embed (Servidor externo · con anuncios)",
+      source: "Respaldo externo",
       hasXuper: false,
       hasEmbed: true
     };
