@@ -3,7 +3,7 @@
   "appName": "KOVA PLAY",
   "webDir": "www",
   "server": {
-    "url": "https://servidor.tail17d29a.ts.net:8444",
+    "url": "https://kovaplay.tail17d29a.ts.net",
     "cleartext": true,
     "allowNavigation": [
       "servidor.tail17d29a.ts.net",

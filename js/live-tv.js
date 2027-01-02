@@ -395,6 +395,41 @@
   }
 
   let activeLiveLetter = "";
+  let activeLiveCountry = "";
+
+  const LIVE_COUNTRY_FILTERS = [
+    { id: "", label: "🌎 Todos" },
+    { id: "colombia", label: "🇨🇴 Colombia", re: /\b(?:colombia|caracol|rcn|win sports|teleantioquia|telecaribe|telepacifico|citytv|canal 1|canal capital|señal colombia|senal colombia|ntn24|co:)\b/i },
+    { id: "mexico", label: "🇲🇽 México", re: /\b(?:m[eé]xico|las estrellas|azteca|televisa|canal 5|imagen tv|multimedios|tudn|adn 40|milenio|foro tv|mx:)\b/i },
+    { id: "espana", label: "🇪🇸 España", re: /\b(?:espa[nñ]a|antena 3|telecinco|la 1|la 2|la sexta|cuatro|rtve|movistar|dazn es|gol play|es:)\b/i },
+    { id: "argentina", label: "🇦🇷 Argentina", re: /\b(?:argentina|telefe|eltrece|el trece|tyc sports|tn\b|c5n|america tv|tv publica|cr[oó]nica|ar:)\b/i },
+    { id: "usa", label: "🇺🇸 USA", re: /\b(?:usa|telemundo|univision|unimas|galavision|nbc|cbs|abc|fox\b|cnn|espn|hbo|us:)\b/i },
+    { id: "deportes", label: "⚽ Deportes", re: /\b(?:espn|fox sports|tyc|win sports|directv sports|dsports|tnt sports|bein|dazn|gol|ufc|nba|nfl|f1|deporte|sport|liga|futbol|f[uú]tbol)\b/i }
+  ];
+
+  function renderLiveCountryBar() {
+    if (!dom.liveChannelsList || !dom.liveChannelsList.parentElement) return;
+    let cbar = document.getElementById("live-country-bar");
+    if (!cbar) {
+      cbar = document.createElement("div");
+      cbar.id = "live-country-bar";
+      cbar.style.cssText = "display:flex;gap:6px;overflow-x:auto;padding:4px 4px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;align-items:center;";
+      dom.liveChannelsList.parentElement.insertBefore(cbar, dom.liveChannelsList);
+    }
+    cbar.innerHTML = "";
+    LIVE_COUNTRY_FILTERS.forEach((cf) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `live-az-pill${activeLiveCountry === cf.id ? " is-active" : ""}`;
+      btn.textContent = cf.label;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        activeLiveCountry = cf.id;
+        applyLiveChannelListFilter();
+      });
+      cbar.appendChild(btn);
+    });
+  }
 
   function renderLiveAzBar() {
     if (!dom.liveChannelsList || !dom.liveChannelsList.parentElement) return;
@@ -438,6 +473,12 @@
   function applyLiveChannelListFilter() {
     const q = (state.liveChannelSearchQuery || "").trim().toLowerCase();
     let list = [...state.livePanelChannels];
+    if (activeLiveCountry) {
+      const cfObj = LIVE_COUNTRY_FILTERS.find((x) => x.id === activeLiveCountry);
+      if (cfObj && cfObj.re) {
+        list = list.filter((c) => cfObj.re.test(`${c.name || ""} ${c.group || ""}`));
+      }
+    }
     if (q) {
       list = list.filter(
         (c) =>
@@ -452,6 +493,7 @@
       });
     }
     state.filteredLivePanelChannels = list;
+    renderLiveCountryBar();
     renderLiveAzBar();
     renderLiveChannelsRightList();
   }

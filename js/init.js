@@ -125,9 +125,53 @@
     // FASE 2 (segundo plano progresivo): carga el catálogo completo por lotes sin trabar la UI
     const delayMs = isLite ? 2400 : 800;
     setTimeout(async () => {
-      // Deportes y AnimeFLV en paralelo al inicio de Fase 2
+      // Deportes, AnimeFLV y Cine Clásico (Internet Archive) en paralelo al inicio de Fase 2
       try {
+        const archiveBase = (window.location.protocol === "file:" || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()))
+          ? "https://kovaplay.tail17d29a.ts.net"
+          : "";
+        const archivePromise = fetch(`${archiveBase}/api/archive/classics`)
+          .then((r) => r.ok ? r.json() : null)
+          .then((data) => {
+            const list = (data && data.ok && Array.isArray(data.items)) ? data.items : [];
+            if (list.length > 0) {
+              const existingIds = new Set(state.allChannels.map((c) => c.id));
+              const classics = list
+                .filter((it) => it && it.id && !existingIds.has(it.id))
+                .map((it, idx) => ({
+                  id: it.id,
+                  number: `C${idx + 1}`,
+                  name: it.title,
+                  alias: it.title,
+                  displayBig: String(it.title || "").toUpperCase(),
+                  group: "Cine Clásico",
+                  genres: Array.isArray(it.genres) ? it.genres : ["Clásico"],
+                  section: "movies",
+                  kind: "PELÍCULA",
+                  type: "movie",
+                  year: it.year || "",
+                  score: it.score || "7.8",
+                  synopsis: it.synopsis || "",
+                  featured: false,
+                  isVod: true,
+                  isSeries: false,
+                  isPortalVod: false,
+                  isArchiveClassic: true,
+                  url: it.streamUrl,
+                  poster: it.poster || "",
+                  backdrop: it.backdrop || it.poster || ""
+                }));
+              if (classics.length > 0) {
+                state.allChannels = [...state.allChannels, ...classics];
+                updateBadges();
+              }
+            }
+            return { section: "movies", items: [] };
+          })
+          .catch(() => ({ section: "movies", items: [] }));
+
         const extra = await Promise.all([
+          archivePromise,
           callLocalXuperService("animeCatalog", { pages: isLite ? 4 : 10 })
             .then((res) => ({ section: "anime", isAnimeFlv: true, items: (res && Array.isArray(res.items)) ? res.items : [] }))
             .catch(() => ({ section: "anime", isAnimeFlv: true, items: [] })),

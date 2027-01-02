@@ -351,6 +351,7 @@
     renderDetailRelatedTitles(item);
     startDetailHeroPreview(item);
     enrichAnimeMetadataFromPublicApis(item);
+    enrichMissingSynopsisWithKovaAi(item);
 
     dom.detailEpisodesSection.classList.add("hidden");
     dom.detailSeasonsBar.innerHTML = "";
@@ -847,6 +848,37 @@
         ANIME_META_MEM_CACHE.set(cacheKey, meta);
         try { sessionStorage.setItem(`kova_anime_meta_v2::${cacheKey}`, JSON.stringify(meta)); } catch (_) {}
         applyMeta(meta);
+      }
+    } catch (_) {}
+  }
+
+  async function enrichMissingSynopsisWithKovaAi(item) {
+    if (!item || !item.name || !item.isVod) return;
+    const rawSyn = String(item.synopsis || "").trim();
+    const isMissing = !rawSyn ||
+      rawSyn.length < 35 ||
+      /a[uú]n no hemos a[nñ]adido un resumen|disponible en reproducci[oó]n hd|contenido oficial del cat[aá]logo|sin descripci[oó]n/i.test(rawSyn);
+    if (!isMissing) return;
+
+    const apiBase = (window.location.protocol === "file:" || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()))
+      ? "https://kovaplay.tail17d29a.ts.net"
+      : "";
+    try {
+      const res = await fetch(`${apiBase}/api/ai/synopsis`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: item.name,
+          year: item.year || "",
+          kind: item.isSeries ? "serie" : "película",
+          genres: Array.isArray(item.genres) ? item.genres : []
+        })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok && data.synopsis && state.detailItem === item) {
+        item.synopsis = data.synopsis;
+        if (dom.detailSynopsis) dom.detailSynopsis.textContent = data.synopsis;
       }
     } catch (_) {}
   }

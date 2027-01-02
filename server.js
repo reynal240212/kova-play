@@ -522,6 +522,201 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 1a-ter. KOVA AI — Generador/Traductor de sinopsis en español con caché en disco
+  if (parsedUrl.pathname === '/api/ai/synopsis' && req.method === 'POST') {
+    if (rateLimited(req)) {
+      res.writeHead(429, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ ok: false, errorText: 'Demasiadas peticiones.' }));
+      return;
+    }
+    let body = '';
+    let tooBig = false;
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 32768) { tooBig = true; req.destroy(); }
+    });
+    req.on('end', async () => {
+      if (tooBig) return;
+      try {
+        const parsed = body ? JSON.parse(body) : {};
+        const title = String(parsed.title || '').trim();
+        const year = String(parsed.year || '').trim();
+        const kind = String(parsed.kind || 'película').trim();
+        const genres = Array.isArray(parsed.genres) ? parsed.genres.join(', ') : String(parsed.genres || '');
+        if (title.length < 2) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, errorText: 'Título inválido' }));
+          return;
+        }
+
+        const cachePath = path.join(__dirname, '.cache', 'ai-synopses.json');
+        const cacheKey = `${title.toLowerCase()}|${year}|${kind.toLowerCase()}`;
+        let cacheObj = {};
+        try {
+          if (fs.existsSync(cachePath)) {
+            cacheObj = JSON.parse(fs.readFileSync(cachePath, 'utf8') || '{}') || {};
+          }
+        } catch (_) { cacheObj = {}; }
+
+        if (cacheObj[cacheKey] && typeof cacheObj[cacheKey] === 'string') {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: true, cached: true, synopsis: cacheObj[cacheKey] }));
+          return;
+        }
+
+        const prompt =
+          `Escribe una sinopsis breve y atrapante en español latino (2 a 3 oraciones, máximo 320 caracteres, sin spoilers ni prefijos como "Sinopsis:") ` +
+          `para la ${kind} "${title}"${year ? ` (${year})` : ''}${genres ? ` de géneros ${genres}` : ''}. ` +
+          `Si no estás seguro de detalles exactos, haz una descripción concisa acorde al título y género sin inventar nombres de actores.`;
+
+        const askModel = async (modelName) => {
+          const r = await fetch(`${OLLAMA_BASE}/api/chat`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: modelName,
+              messages: [{ role: 'user', content: prompt }],
+              stream: false,
+              keep_alive: '10m',
+              options: { num_ctx: 1024, temperature: 0.45 }
+            }),
+            signal: AbortSignal.timeout(60000)
+          });
+          const data = await r.json();
+          if (!r.ok || data.error) throw new Error(data.error || `HTTP ${r.status}`);
+          return String((data.message && data.message.content) || '').replace(/^["'\s]+|["'\s]+$/g, '').trim();
+        };
+
+        let synopsis = '';
+        let usedModel = OLLAMA_DEFAULT_MODEL;
+        try {
+          synopsis = await askModel(OLLAMA_DEFAULT_MODEL);
+        } catch (err) {
+          if (OLLAMA_DEFAULT_MODEL !== 'llama3.2:3b') {
+            synopsis = await askModel('llama3.2:3b');
+            usedModel = 'llama3.2:3b';
+          } else {
+            throw err;
+          }
+        }
+
+        if (synopsis) {
+          cacheObj[cacheKey] = synopsis;
+          fs.promises.mkdir(path.dirname(cachePath), { recursive: true })
+            .then(() => fs.promises.writeFile(cachePath, JSON.stringify(cacheObj, null, 2), 'utf8'))
+            .catch(() => {});
+        }
+
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: true, cached: false, model: usedModel, synopsis }));
+      } catch (err) {
+        res.writeHead(502, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, errorText: err.message || 'No se pudo generar sinopsis' }));
+      }
+    });
+    return;
+  }
+
+  // 1a-quater. Catálogo abierto de Dominio Público (Internet Archive — 0 anuncios, MP4 directo)
+  if (parsedUrl.pathname === '/api/archive/classics' && req.method === 'GET') {
+    const classics = [
+      {
+        id: 'archive-night-of-the-living-dead',
+        title: 'La Noche de los Muertos Vivientes (1968)',
+        year: '1968',
+        genres: ['Terror', 'Clásico'],
+        score: '7.9',
+        synopsis: 'Un grupo de desconocidos se refugia en una granja aislada mientras una inexplicable plaga devuelve a los muertos a la vida. Clásico absoluto del cine de terror en dominio público.',
+        poster: 'https://archive.org/services/img/night_of_the_living_dead',
+        backdrop: 'https://archive.org/services/img/night_of_the_living_dead',
+        streamUrl: 'https://archive.org/download/night_of_the_living_dead/night_of_the_living_dead_512kb.mp4'
+      },
+      {
+        id: 'archive-house-on-haunted-hill',
+        title: 'La Mansión de los Horrores (1959)',
+        year: '1959',
+        genres: ['Terror', 'Misterio', 'Clásico'],
+        score: '7.0',
+        synopsis: 'Un excéntrico millonario ofrece diez mil dólares a cinco invitados si logran pasar una noche entera encerrados en una casa presuntamente embrujada.',
+        poster: 'https://archive.org/services/img/HouseOnHauntedHill1959',
+        backdrop: 'https://archive.org/services/img/HouseOnHauntedHill1959',
+        streamUrl: 'https://archive.org/download/HouseOnHauntedHill1959/HouseOnHauntedHill1959_512kb.mp4'
+      },
+      {
+        id: 'archive-his-girl-friday',
+        title: 'Luna Nueva / His Girl Friday (1940)',
+        year: '1940',
+        genres: ['Comedia', 'Romance', 'Clásico'],
+        score: '7.8',
+        synopsis: 'Un astuto editor de periódico intenta impedir que su exesposa y mejor reportera se case con otro hombre asignándole una última gran historia criminal.',
+        poster: 'https://archive.org/services/img/his_girl_friday',
+        backdrop: 'https://archive.org/services/img/his_girl_friday',
+        streamUrl: 'https://archive.org/download/his_girl_friday/his_girl_friday_512kb.mp4'
+      },
+      {
+        id: 'archive-charade-1963',
+        title: 'Charada (1963)',
+        year: '1963',
+        genres: ['Suspenso', 'Romance', 'Misterio'],
+        score: '7.9',
+        synopsis: 'En París, una mujer descubre que su difunto esposo escondía una fortuna robada y ahora varios desconocidos la persiguen mientras un misterioso hombre ofrece ayudarla.',
+        poster: 'https://archive.org/services/img/Charade1963',
+        backdrop: 'https://archive.org/services/img/Charade1963',
+        streamUrl: 'https://archive.org/download/Charade1963/Charade1963_512kb.mp4'
+      },
+      {
+        id: 'archive-carnival-of-souls',
+        title: 'El Carnaval de las Almas (1962)',
+        year: '1962',
+        genres: ['Terror', 'Suspenso', 'Clásico'],
+        score: '7.2',
+        synopsis: 'Tras sobrevivir milagrosamente a un accidente automovilístico, una joven organista comienza a sentirse atraída hacia un misterioso pabellón abandonado.',
+        poster: 'https://archive.org/services/img/CarnivalofSouls',
+        backdrop: 'https://archive.org/services/img/CarnivalofSouls',
+        streamUrl: 'https://archive.org/download/CarnivalofSouls/CarnivalofSouls_512kb.mp4'
+      },
+      {
+        id: 'archive-the-general-1926',
+        title: 'El Maquinista de La General (1926)',
+        year: '1926',
+        genres: ['Acción', 'Comedia', 'Aventura'],
+        score: '8.1',
+        synopsis: 'Obra maestra de Buster Keaton sobre un maquinista ferroviario que persigue en solitario a los espías que robaron su querida locomotora y a su prometida.',
+        poster: 'https://archive.org/services/img/TheGeneral1926',
+        backdrop: 'https://archive.org/services/img/TheGeneral1926',
+        streamUrl: 'https://archive.org/download/TheGeneral1926/TheGeneral1926_512kb.mp4'
+      },
+      {
+        id: 'archive-plan-9-outer-space',
+        title: 'Plan 9 del Espacio Exterior (1959)',
+        year: '1959',
+        genres: ['Ciencia Ficción', 'Terror', 'Clásico'],
+        score: '6.5',
+        synopsis: 'Extraterrestres intentan frenar a la humanidad resucitando a los muertos en el clásico de culto más famoso de la ciencia ficción retro.',
+        poster: 'https://archive.org/services/img/Plan_9_from_Outer_Space_1959',
+        backdrop: 'https://archive.org/services/img/Plan_9_from_Outer_Space_1959',
+        streamUrl: 'https://archive.org/download/Plan_9_from_Outer_Space_1959/Plan_9_from_Outer_Space_1959_512kb.mp4'
+      },
+      {
+        id: 'archive-nosferatu-1922',
+        title: 'Nosferatu (1922)',
+        year: '1922',
+        genres: ['Terror', 'Fantasía', 'Clásico'],
+        score: '7.9',
+        synopsis: 'Un joven agente inmobiliario viaja a los Cárpatos para cerrar un trato con el enigmático Conde Orlok, desatando una sombra de terror sobre su ciudad.',
+        poster: 'https://archive.org/services/img/nosferatu_1922',
+        backdrop: 'https://archive.org/services/img/nosferatu_1922',
+        streamUrl: 'https://archive.org/download/nosferatu_1922/nosferatu_1922_512kb.mp4'
+      }
+    ];
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600'
+    });
+    res.end(JSON.stringify({ ok: true, items: classics }));
+    return;
+  }
+
   // 1b. Proxy ligero de imágenes con caché en disco (AnimeFLV, TMDB y CDNs de portadas)
   if (parsedUrl.pathname === '/api/img' && req.method === 'GET') {
     const targetUrl = String(parsedUrl.searchParams.get('url') || '');

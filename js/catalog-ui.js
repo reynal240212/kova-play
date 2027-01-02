@@ -201,7 +201,29 @@
       return wrap;
     };
 
-    const genreLabel = state.activeGenre !== "ALL" && state.activeGenre !== "__LIVE__" && state.activeGenre !== "__VOD__"
+    if (state.currentSection === "favorites" && dom.filterBar) {
+      const favTabs = [
+        { id: "ALL", label: "Todos" },
+        { id: "__FAV_MOVIES__", label: "Películas" },
+        { id: "__FAV_SERIES__", label: "Series" },
+        { id: "__FAV_ANIME__", label: "Anime" },
+        { id: "__LIVE__", label: "TV en Vivo" }
+      ];
+      favTabs.forEach((ft) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `live-az-pill${state.activeGenre === ft.id ? " is-active" : ""}`;
+        b.textContent = ft.label;
+        b.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.activeGenre = ft.id;
+          filterAndRenderBento();
+        });
+        dom.filterBar.appendChild(b);
+      });
+    }
+
+    const genreLabel = state.activeGenre !== "ALL" && state.activeGenre !== "__LIVE__" && state.activeGenre !== "__VOD__" && !String(state.activeGenre).startsWith("__FAV_")
       ? `Género: ${state.activeGenre}`
       : "Género";
     dom.filterBar.appendChild(
@@ -361,6 +383,12 @@
       list = list.filter((c) => !c.isVod);
     } else if (state.activeGenre === "__VOD__") {
       list = list.filter((c) => c.isVod);
+    } else if (state.activeGenre === "__FAV_MOVIES__") {
+      list = list.filter((c) => c.isVod && !c.isSeries && c.section !== "anime");
+    } else if (state.activeGenre === "__FAV_SERIES__") {
+      list = list.filter((c) => c.isVod && c.isSeries && c.section !== "anime");
+    } else if (state.activeGenre === "__FAV_ANIME__") {
+      list = list.filter((c) => c.isVod && (c.section === "anime" || c.isAnimeFlv || (Array.isArray(c.genres) && c.genres.includes("Anime"))));
     } else if (state.activeGenre !== "ALL") {
       list = list.filter((c) => {
         if (Array.isArray(c.genres) && c.genres.includes(state.activeGenre)) return true;
@@ -1407,6 +1435,7 @@
       }));
       pushRow("Series para Maratonear", all.filter((c) => c.isSeries && !isAnimeItem(c)));
       pushRow("Anime Destacado", all.filter(isAnimeItem));
+      pushRow("Cine Clásico Gratis (Dominio Público)", state.allChannels.filter((c) => c.isArchiveClassic));
       pushRow("K-Dramas y Doramas", state.allChannels.filter((c) => {
         const txt = `${c.row || ""} ${c.name || ""} ${(c.genres || []).join(" ")} ${c.synopsis || ""} ${c.actors || ""}`.toLowerCase();
         return (/drama coreano|dorama|k-drama|novela|telenovela|corea|seúl|seoul|turc|turqu|asian/i.test(txt) || (/romance/i.test(txt) && c.isSeries)) && c.isVod && !isAnimeItem(c);
