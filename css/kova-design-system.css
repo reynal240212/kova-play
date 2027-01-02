@@ -690,6 +690,51 @@ html body .cat-dd-item.is-selected small {
   font-weight: 800 !important;
 }
 
+/* 7b. Detail Modal — Clean Unobstructed Video Preview + Text/Actions Below */
+html body #detail-modal .detail-nf-hero {
+  position: relative !important;
+  width: 100% !important;
+  aspect-ratio: 16 / 9 !important;
+  height: auto !important;
+  min-height: 220px !important;
+  max-height: 440px !important;
+  overflow: hidden !important;
+  background: #04060c !important;
+}
+
+html body #detail-modal .detail-nf-scrim {
+  background: linear-gradient(180deg, rgba(6, 9, 17, 0) 76%, rgba(13, 19, 34, 0.92) 100%) !important;
+  pointer-events: none !important;
+}
+
+html body #detail-modal .detail-nf-hero-content.detail-nf-below-video {
+  position: static !important;
+  inset: auto !important;
+  width: 100% !important;
+  max-width: none !important;
+  padding: 18px 28px 8px !important;
+  background: transparent !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+}
+
+html body #detail-modal .detail-nf-hero-content.detail-nf-below-video .detail-nf-title {
+  margin: 0 !important;
+  text-shadow: none !important;
+}
+
+@media (max-width: 640px) {
+  html body #detail-modal .detail-nf-hero {
+    min-height: 190px !important;
+    max-height: 260px !important;
+  }
+
+  html body #detail-modal .detail-nf-hero-content.detail-nf-below-video {
+    padding: 14px 16px 6px !important;
+  }
+}
+
 /* 8. TV Lite & Reduced Motion Performance Guard */
 .is-tv-lite #btn-hero-info,
 .is-tv-lite .live-preview-badge,
